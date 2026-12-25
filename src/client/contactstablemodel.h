@@ -22,6 +22,13 @@ public:
         const QModelIndex& index,
         int role = Qt::DisplayRole) const override;
 
+    QVariant headerData(
+        int section,
+        Qt::Orientation orientation,
+        int role = Qt::DisplayRole) const override;
+
+    void addContact(const Contact& contact);
+
 private:
     QVector<Contact> m_contacts;
 };

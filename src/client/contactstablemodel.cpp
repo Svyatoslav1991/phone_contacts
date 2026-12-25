@@ -24,8 +24,82 @@ int ContactsTableModel::columnCount(const QModelIndex& parent) const
 QVariant ContactsTableModel::data(
     const QModelIndex& index, int role) const
 {
-    Q_UNUSED(index);
-    Q_UNUSED(role);
+    if (!index.isValid() ||
+        index.row() < 0 ||
+        index.row() >= m_contacts.size())
+    {
+        return QVariant();
+    }
+
+    if (role != Qt::DisplayRole)
+        return QVariant();
+
+    const Contact& contact = m_contacts.at(index.row());
+
+    switch (index.column())
+    {
+    case 0:
+        return index.row() + 1;
+
+    case 1:
+        switch (contact.country)
+        {
+        case Country::Russia:
+            return QStringLiteral("Россия");
+        case Country::USA:
+            return QStringLiteral("США");
+        case Country::Ukraine:
+            return QStringLiteral("Украина");
+        }
+        return QVariant();
+
+    case 2:
+        return contact.name;
+
+    case 3:
+        return contact.phone;
+
+    default:
+        return QVariant();
+    }
+}
+
+QVariant ContactsTableModel::headerData(
+    int section,
+    Qt::Orientation orientation,
+    int role) const
+{
+    if (role != Qt::DisplayRole)
+        return QVariant();
+
+    if (orientation == Qt::Horizontal)
+    {
+        switch (section)
+        {
+        case 0:
+            return QStringLiteral("№");
+
+        case 1:
+            return QStringLiteral("Страна");
+
+        case 2:
+            return QStringLiteral("Наименование");
+
+        case 3:
+            return QStringLiteral("Телефон");
+        }
+    }
 
     return QVariant();
+}
+
+void ContactsTableModel::addContact(const Contact& contact)
+{
+    const int row = rowCount();
+
+    beginInsertRows(QModelIndex(), row, row);
+
+    m_contacts.append(contact);
+
+    endInsertRows();
 }
