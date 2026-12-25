@@ -12,9 +12,29 @@ ApplicationWindow {
     visible: true
     title: qsTr("Phone Contacts")
 
+    HorizontalHeaderView {
+        id: horizontalHeader
+
+        anchors.top: parent.top
+        anchors.left: tableView.left
+        anchors.right: tableView.right
+        anchors.topMargin: 16
+
+        syncView: tableView
+        clip: true
+    }
+
     TableView {
-        anchors.fill: parent
-        anchors.margins: 16
+        id: tableView
+
+        anchors.top: horizontalHeader.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        anchors.bottomMargin: 16
 
         model: contactsModel
 
@@ -22,8 +42,17 @@ ApplicationWindow {
         rowSpacing: 1
         clip: true
 
+        columnWidthProvider: function(column) {
+            switch (column) {
+                case 0: return 60
+                case 1: return 150
+                case 2: return 250
+                case 3: return 220
+                default: return 100
+            }
+        }
+
         delegate: Rectangle {
-            implicitWidth: 200
             implicitHeight: 40
 
             color: row % 2 === 0 ? "#ffffff" : "#f0f0f0"
@@ -35,5 +64,8 @@ ApplicationWindow {
                 color: "#222222"
             }
         }
+
+        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.horizontal: ScrollBar {}
     }
 }
