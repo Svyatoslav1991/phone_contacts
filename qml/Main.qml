@@ -1,43 +1,39 @@
-
 import QtQuick 2.15
 import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
 
 ApplicationWindow {
     id: root
 
     width: 1000
     height: 600
-
     minimumWidth: 640
     minimumHeight: 400
 
     visible: true
     title: qsTr("Phone Contacts")
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        spacing: 16
+    TableView {
+        anchors.fill: parent
+        anchors.margins: 16
 
-        Label {
-            text: qsTr("Phone Contacts")
-            font.pixelSize: 32
-            font.bold: true
+        model: contactsModel
 
-            Layout.alignment: Qt.AlignHCenter
-        }
+        columnSpacing: 1
+        rowSpacing: 1
+        clip: true
 
-        Label {
-            text: qsTr("Application initialized")
-            font.pixelSize: 16
+        delegate: Rectangle {
+            implicitWidth: 200
+            implicitHeight: 40
 
-            Layout.alignment: Qt.AlignHCenter
-        }
+            color: row % 2 === 0 ? "#ffffff" : "#f0f0f0"
+            border.color: "#cccccc"
 
-        Label {
-            text: qsTr("Version 0.1.0")
-
-            Layout.alignment: Qt.AlignHCenter
+            Text {
+                anchors.centerIn: parent
+                text: display
+                color: "#222222"
+            }
         }
     }
 }

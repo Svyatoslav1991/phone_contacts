@@ -3,8 +3,11 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QUrl>
-
 #include <cstdlib>
+#include <QQmlContext>
+#include <QDateTime>
+
+#include "client/contactstablemodel.h"
 
 int main(int argc, char* argv[])
 {
@@ -20,7 +23,27 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationVersion(
         QStringLiteral("0.1.0"));
 
+    ContactsTableModel contactsModel;
+
+    contactsModel.addContact({
+        QStringLiteral("Иван"),
+        QStringLiteral("+8-999-123-45-67"),
+        Country::Russia,
+        QDateTime::currentMSecsSinceEpoch()
+    });
+
+    contactsModel.addContact({
+        QStringLiteral("John"),
+        QStringLiteral("+1-999-987-65-43"),
+        Country::USA,
+        QDateTime::currentMSecsSinceEpoch()
+    });
+
     QQmlApplicationEngine engine;
+
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("contactsModel"),
+        &contactsModel);
 
     const QUrl mainUrl(
         QStringLiteral("qrc:/qml/Main.qml"));
