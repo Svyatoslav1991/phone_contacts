@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 
 ApplicationWindow {
     id: root
@@ -12,13 +13,56 @@ ApplicationWindow {
     visible: true
     title: qsTr("Phone Contacts")
 
+    RowLayout {
+        id: toolbar
+
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 16
+
+        spacing: 8
+
+        Button {
+            text: qsTr("Добавить")
+
+            onClicked: {
+                console.log("Добавление контакта")
+            }
+        }
+
+        Button {
+            text: qsTr("Редактировать")
+            enabled: tableView.selectedRow >= 0
+
+            onClicked: {
+                console.log("Редактирование строки:",
+                            tableView.selectedRow)
+            }
+        }
+
+        Button {
+            text: qsTr("Удалить")
+            enabled: tableView.selectedRow >= 0
+
+            onClicked: {
+                console.log("Удаление строки:",
+                            tableView.selectedRow)
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+        }
+    }
+
     HorizontalHeaderView {
         id: horizontalHeader
 
-        anchors.top: parent.top
+        anchors.top: toolbar.bottom
         anchors.left: tableView.left
         anchors.right: tableView.right
-        anchors.topMargin: 16
+        anchors.topMargin: 12
 
         syncView: tableView
         clip: true
