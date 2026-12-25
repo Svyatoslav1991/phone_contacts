@@ -42,6 +42,8 @@ endif()
 add_executable(phone_contacts
     src/main.cpp
     resources/resources.qrc
+    src/common/contact.h
+    src/client/contactstablemodel.h src/client/contactstablemodel.cpp
 )
 
 target_link_libraries(phone_contacts PRIVATE
