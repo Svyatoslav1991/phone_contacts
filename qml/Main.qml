@@ -163,6 +163,31 @@ ApplicationWindow {
         }
     }
 
+    Menu {
+        id: contextMenu
+
+        MenuItem {
+            text: qsTr("Добавить")
+            onTriggered: contactDialog.openForAdd()
+        }
+
+        MenuSeparator {}
+
+        MenuItem {
+            text: qsTr("Редактировать")
+            enabled: tableView.selectedRow >= 0
+
+            onTriggered: root.editSelectedContact()
+        }
+
+        MenuItem {
+            text: qsTr("Удалить")
+            enabled: tableView.selectedRow >= 0
+
+            onTriggered: root.removeSelectedContact()
+        }
+    }
+
     RowLayout {
         id: toolbar
 
@@ -181,34 +206,16 @@ ApplicationWindow {
 
         Button {
             text: qsTr("Редактировать")
-
             enabled: tableView.selectedRow >= 0
 
-            onClicked: {
-                let row = contactsProxyModel.sourceRow(
-                    tableView.selectedRow
-                )
-
-                if (row >= 0)
-                    contactDialog.openForEdit(row)
-            }
+            onClicked: root.editSelectedContact()
         }
 
         Button {
             text: qsTr("Удалить")
-
             enabled: tableView.selectedRow >= 0
 
-            onClicked: {
-                let row = contactsProxyModel.sourceRow(
-                    tableView.selectedRow
-                )
-
-                if (row >= 0 &&
-                    contactsController.removeContact(row)) {
-                    tableView.selectedRow = -1
-                }
-            }
+            onClicked: root.removeSelectedContact()
         }
 
         TextField {
@@ -286,13 +293,45 @@ ApplicationWindow {
             MouseArea {
                 anchors.fill: parent
 
-                onClicked: {
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+                onClicked: function(mouse) {
                     tableView.selectedRow = row
+
+                    if (mouse.button === Qt.RightButton)
+                        contextMenu.popup()
+                }
+
+                onDoubleClicked: function(mouse) {
+                    if (mouse.button === Qt.LeftButton) {
+                        tableView.selectedRow = row
+                        root.editSelectedContact()
+                    }
                 }
             }
         }
 
         ScrollBar.vertical: ScrollBar {}
         ScrollBar.horizontal: ScrollBar {}
+    }
+
+    function editSelectedContact() {
+        let row = contactsProxyModel.sourceRow(
+            tableView.selectedRow
+        )
+
+        if (row >= 0)
+            contactDialog.openForEdit(row)
+    }
+
+    function removeSelectedContact() {
+        let row = contactsProxyModel.sourceRow(
+            tableView.selectedRow
+        )
+
+        if (row >= 0 &&
+            contactsController.removeContact(row)) {
+            tableView.selectedRow = -1
+        }
     }
 }
