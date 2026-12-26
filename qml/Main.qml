@@ -92,7 +92,12 @@ ApplicationWindow {
             TextField {
                 id: phoneField
                 Layout.fillWidth: true
-                placeholderText: "+8-999-123-45-67"
+
+                inputMask: countryComboBox.currentValue === 38
+                           ? "+00-000-000-00-00;_"
+                           : "+0-000-000-00-00;_"
+
+                inputMethodHints: Qt.ImhDialableCharactersOnly
             }
 
             Label {
