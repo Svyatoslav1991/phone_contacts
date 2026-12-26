@@ -27,7 +27,11 @@ ApplicationWindow {
             text: qsTr("Добавить")
 
             onClicked: {
-                console.log("Добавление контакта")
+                contactsController.addContact(
+                    "Пётр",
+                    "+8-999-111-22-33",
+                    8
+                )
             }
         }
 

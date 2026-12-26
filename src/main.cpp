@@ -8,6 +8,7 @@
 #include <QDateTime>
 
 #include "client/contactstablemodel.h"
+#include "client/contactscontroller.h"
 
 int main(int argc, char* argv[])
 {
@@ -39,11 +40,17 @@ int main(int argc, char* argv[])
         QDateTime::currentMSecsSinceEpoch()
     });
 
+    ContactsController contactsController(contactsModel);
+
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty(
         QStringLiteral("contactsModel"),
         &contactsModel);
+
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("contactsController"),
+        &contactsController);
 
     const QUrl mainUrl(
         QStringLiteral("qrc:/qml/Main.qml"));
