@@ -1,4 +1,5 @@
 #include "contactstablemodel.h"
+#include <algorithm>
 
 ContactsTableModel::ContactsTableModel(QObject* parent)
     : QAbstractTableModel(parent)
@@ -102,4 +103,15 @@ void ContactsTableModel::addContact(const Contact& contact)
     m_contacts.append(contact);
 
     endInsertRows();
+}
+
+bool ContactsTableModel::containsContact(const QString& name) const
+{
+    return std::any_of(
+        m_contacts.cbegin(),
+        m_contacts.cend(),
+        [&name](const Contact& contact)
+        {
+            return contact.name == name;
+        });
 }

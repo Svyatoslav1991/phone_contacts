@@ -29,6 +29,8 @@ public:
 
     void addContact(const Contact& contact);
 
+    bool containsContact(const QString& name) const;
+
 private:
     QVector<Contact> m_contacts;
 };

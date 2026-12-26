@@ -29,6 +29,11 @@ QString ContactsController::addContact(
     if (!error.isEmpty())
         return error;
 
+    if (m_model.containsContact(contact.name))
+    {
+        return QStringLiteral("Контакт с таким именем уже существует");
+    }
+
     m_model.addContact(contact);
 
     return QString();
