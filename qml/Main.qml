@@ -13,6 +13,76 @@ ApplicationWindow {
     visible: true
     title: qsTr("Phone Contacts")
 
+    Dialog {
+        id: addContactDialog
+
+        title: qsTr("Добавление контакта")
+        modal: true
+
+        anchors.centerIn: parent
+        width: 400
+
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+
+            Label {
+                text: qsTr("Наименование")
+            }
+
+            TextField {
+                id: nameField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Введите имя")
+            }
+
+            Label {
+                text: qsTr("Страна")
+            }
+
+            ComboBox {
+                id: countryComboBox
+                Layout.fillWidth: true
+
+                textRole: "name"
+                valueRole: "code"
+
+                model: [
+                    { name: "Россия", code: 8 },
+                    { name: "США", code: 1 },
+                    { name: "Украина", code: 38 }
+                ]
+            }
+
+            Label {
+                text: qsTr("Телефон")
+            }
+
+            TextField {
+                id: phoneField
+                Layout.fillWidth: true
+                placeholderText: "+8-999-123-45-67"
+            }
+        }
+
+        onOpened: {
+            nameField.clear()
+            phoneField.clear()
+            countryComboBox.currentIndex = 0
+            nameField.forceActiveFocus()
+        }
+
+        onAccepted: {
+            contactsController.addContact(
+                nameField.text,
+                phoneField.text,
+                countryComboBox.currentValue
+            )
+        }
+    }
+
     RowLayout {
         id: toolbar
 
@@ -27,11 +97,7 @@ ApplicationWindow {
             text: qsTr("Добавить")
 
             onClicked: {
-                contactsController.addContact(
-                    "Пётр",
-                    "+8-999-111-22-33",
-                    8
-                )
+                addContactDialog.open()
             }
         }
 
