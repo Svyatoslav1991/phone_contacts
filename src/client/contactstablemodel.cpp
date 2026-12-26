@@ -115,3 +115,17 @@ bool ContactsTableModel::containsContact(const QString& name) const
             return contact.name == name;
         });
 }
+
+bool ContactsTableModel::removeContact(int row)
+{
+    if (row < 0 || row >= m_contacts.size())
+        return false;
+
+    beginRemoveRows(QModelIndex(), row, row);
+
+    m_contacts.removeAt(row);
+
+    endRemoveRows();
+
+    return true;
+}

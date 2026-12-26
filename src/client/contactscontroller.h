@@ -19,6 +19,8 @@ public:
         const QString& phone,
         int country);
 
+    Q_INVOKABLE bool removeContact(int row);
+
 private:
     ContactsTableModel& m_model;
 };

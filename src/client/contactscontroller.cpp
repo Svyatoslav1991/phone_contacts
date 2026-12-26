@@ -38,3 +38,8 @@ QString ContactsController::addContact(
 
     return QString();
 }
+
+bool ContactsController::removeContact(int row)
+{
+    return m_model.removeContact(row);
+}

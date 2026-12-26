@@ -31,6 +31,8 @@ public:
 
     bool containsContact(const QString& name) const;
 
+    bool removeContact(int row);
+
 private:
     QVector<Contact> m_contacts;
 };

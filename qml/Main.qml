@@ -152,11 +152,13 @@ ApplicationWindow {
 
         Button {
             text: qsTr("Удалить")
+
             enabled: tableView.selectedRow >= 0
 
             onClicked: {
-                console.log("Удаление строки:",
-                            tableView.selectedRow)
+                if (contactsController.removeContact(tableView.selectedRow)) {
+                    tableView.selectedRow = -1
+                }
             }
         }
 
