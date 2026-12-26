@@ -9,6 +9,7 @@
 
 #include "client/contactstablemodel.h"
 #include "client/contactscontroller.h"
+#include "client/contactsproxymodel.h"
 
 int main(int argc, char* argv[])
 {
@@ -42,6 +43,9 @@ int main(int argc, char* argv[])
 
     ContactsController contactsController(contactsModel);
 
+    ContactsProxyModel contactsProxyModel;
+    contactsProxyModel.setSourceModel(&contactsModel);
+
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty(
@@ -51,6 +55,10 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(
         QStringLiteral("contactsController"),
         &contactsController);
+
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("contactsProxyModel"),
+        &contactsProxyModel);
 
     const QUrl mainUrl(
         QStringLiteral("qrc:/qml/Main.qml"));

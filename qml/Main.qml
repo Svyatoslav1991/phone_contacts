@@ -185,7 +185,12 @@ ApplicationWindow {
             enabled: tableView.selectedRow >= 0
 
             onClicked: {
-                contactDialog.openForEdit(tableView.selectedRow)
+                let row = contactsProxyModel.sourceRow(
+                    tableView.selectedRow
+                )
+
+                if (row >= 0)
+                    contactDialog.openForEdit(row)
             }
         }
 
@@ -195,14 +200,29 @@ ApplicationWindow {
             enabled: tableView.selectedRow >= 0
 
             onClicked: {
-                if (contactsController.removeContact(tableView.selectedRow)) {
+                let row = contactsProxyModel.sourceRow(
+                    tableView.selectedRow
+                )
+
+                if (row >= 0 &&
+                    contactsController.removeContact(row)) {
                     tableView.selectedRow = -1
                 }
             }
         }
 
-        Item {
+        TextField {
+            id: searchField
+
             Layout.fillWidth: true
+
+            placeholderText: qsTr("Поиск контактов...")
+
+            onTextChanged: {
+                tableView.selectedRow = -1
+
+                contactsProxyModel.setFilterFixedString(text)
+            }
         }
     }
 
@@ -232,7 +252,7 @@ ApplicationWindow {
         anchors.rightMargin: 16
         anchors.bottomMargin: 16
 
-        model: contactsModel
+        model: contactsProxyModel
 
         columnSpacing: 1
         rowSpacing: 1
