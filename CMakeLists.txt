@@ -47,6 +47,8 @@ add_executable(phone_contacts
     src/client/contactstablemodel.cpp
     src/client/contactscontroller.h
     src/client/contactscontroller.cpp
+    src/common/contactvalidator.h
+    src/common/contactvalidator.cpp
 )
 
 target_link_libraries(phone_contacts PRIVATE

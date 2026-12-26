@@ -16,13 +16,42 @@ ApplicationWindow {
     Dialog {
         id: addContactDialog
 
+        property string errorMessage: ""
+
         title: qsTr("Добавление контакта")
         modal: true
 
         anchors.centerIn: parent
         width: 400
 
-        standardButtons: Dialog.Ok | Dialog.Cancel
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Добавить")
+
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+
+                onClicked: {
+                    addContactDialog.errorMessage =
+                        contactsController.addContact(
+                            nameField.text,
+                            phoneField.text,
+                            countryComboBox.currentValue
+                        )
+
+                    if (addContactDialog.errorMessage.length === 0) {
+                        addContactDialog.accept()
+                    }
+                }
+            }
+
+            Button {
+                text: qsTr("Отмена")
+
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+
+            onRejected: addContactDialog.reject()
+        }
 
         ColumnLayout {
             width: parent.width
@@ -65,21 +94,26 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: "+8-999-123-45-67"
             }
+
+            Label {
+                Layout.fillWidth: true
+
+                text: addContactDialog.errorMessage
+                color: "#c62828"
+
+                visible: text.length > 0
+                wrapMode: Text.WordWrap
+            }
         }
 
         onOpened: {
+            errorMessage = ""
+
             nameField.clear()
             phoneField.clear()
             countryComboBox.currentIndex = 0
-            nameField.forceActiveFocus()
-        }
 
-        onAccepted: {
-            contactsController.addContact(
-                nameField.text,
-                phoneField.text,
-                countryComboBox.currentValue
-            )
+            nameField.forceActiveFocus()
         }
     }
 
