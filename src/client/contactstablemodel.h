@@ -2,6 +2,7 @@
 
 #include <QAbstractTableModel>
 #include <QVector>
+#include <optional>
 
 #include "common/contact.h"
 
@@ -32,6 +33,10 @@ public:
     bool containsContact(const QString& name) const;
 
     bool removeContact(int row);
+
+    std::optional<Contact> contactAt(int row) const;
+
+    bool updateContact(int row, const Contact& contact);
 
 private:
     QVector<Contact> m_contacts;

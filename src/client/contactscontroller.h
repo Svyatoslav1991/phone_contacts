@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 
 class ContactsTableModel;
 
@@ -20,6 +21,14 @@ public:
         int country);
 
     Q_INVOKABLE bool removeContact(int row);
+
+    Q_INVOKABLE QVariantMap getContact(int row) const;
+
+    Q_INVOKABLE QString updateContact(
+        int row,
+        const QString& name,
+        const QString& phone,
+        int country);
 
 private:
     ContactsTableModel& m_model;

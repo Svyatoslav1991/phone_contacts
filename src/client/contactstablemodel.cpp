@@ -129,3 +129,29 @@ bool ContactsTableModel::removeContact(int row)
 
     return true;
 }
+
+std::optional<Contact> ContactsTableModel::contactAt(int row) const
+{
+    if (row < 0 || row >= m_contacts.size())
+        return std::nullopt;
+
+    return m_contacts.at(row);
+}
+
+bool ContactsTableModel::updateContact(
+    int row,
+    const Contact& contact)
+{
+    if (row < 0 || row >= m_contacts.size())
+        return false;
+
+    m_contacts[row] = contact;
+
+    emit dataChanged(
+        index(row, 1),
+        index(row, 3),
+        {Qt::DisplayRole}
+        );
+
+    return true;
+}

@@ -14,11 +14,16 @@ ApplicationWindow {
     title: qsTr("Phone Contacts")
 
     Dialog {
-        id: addContactDialog
+        id: contactDialog
 
         property string errorMessage: ""
+        property int editingRow: -1
+        readonly property bool editMode: editingRow >= 0
 
-        title: qsTr("Добавление контакта")
+        title: editMode
+               ? qsTr("Редактирование контакта")
+               : qsTr("Добавление контакта")
+
         modal: true
 
         anchors.centerIn: parent
@@ -26,20 +31,32 @@ ApplicationWindow {
 
         footer: DialogButtonBox {
             Button {
-                text: qsTr("Добавить")
+                text: contactDialog.editMode
+                      ? qsTr("Сохранить")
+                      : qsTr("Добавить")
 
                 DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
 
                 onClicked: {
-                    addContactDialog.errorMessage =
-                        contactsController.addContact(
-                            nameField.text,
-                            phoneField.text,
-                            countryComboBox.currentValue
-                        )
+                    if (contactDialog.editMode) {
+                        contactDialog.errorMessage =
+                            contactsController.updateContact(
+                                contactDialog.editingRow,
+                                nameField.text,
+                                phoneField.text,
+                                countryComboBox.currentValue
+                            )
+                    } else {
+                        contactDialog.errorMessage =
+                            contactsController.addContact(
+                                nameField.text,
+                                phoneField.text,
+                                countryComboBox.currentValue
+                            )
+                    }
 
-                    if (addContactDialog.errorMessage.length === 0) {
-                        addContactDialog.accept()
+                    if (contactDialog.errorMessage.length === 0) {
+                        contactDialog.accept()
                     }
                 }
             }
@@ -112,13 +129,37 @@ ApplicationWindow {
         }
 
         onOpened: {
+            nameField.forceActiveFocus()
+        }
+
+        function openForAdd() {
+            editingRow = -1
             errorMessage = ""
 
             nameField.clear()
-            phoneField.clear()
             countryComboBox.currentIndex = 0
+            phoneField.clear()
 
-            nameField.forceActiveFocus()
+            open()
+        }
+
+        function openForEdit(row) {
+            let contact = contactsController.getContact(row)
+
+            if (contact.name === undefined)
+                return
+
+            editingRow = row
+            errorMessage = ""
+
+            nameField.text = contact.name
+
+            countryComboBox.currentIndex =
+                countryComboBox.indexOfValue(contact.country)
+
+            phoneField.text = contact.phone
+
+            open()
         }
     }
 
@@ -135,18 +176,16 @@ ApplicationWindow {
         Button {
             text: qsTr("Добавить")
 
-            onClicked: {
-                addContactDialog.open()
-            }
+            onClicked: contactDialog.openForAdd()
         }
 
         Button {
             text: qsTr("Редактировать")
+
             enabled: tableView.selectedRow >= 0
 
             onClicked: {
-                console.log("Редактирование строки:",
-                            tableView.selectedRow)
+                contactDialog.openForEdit(tableView.selectedRow)
             }
         }
 
