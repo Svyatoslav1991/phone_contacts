@@ -66,8 +66,6 @@ ApplicationWindow {
 
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
-
-            onRejected: addContactDialog.reject()
         }
 
         ColumnLayout {
@@ -120,7 +118,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
 
-                text: addContactDialog.errorMessage
+                text: contactDialog.errorMessage
                 color: "#c62828"
 
                 visible: text.length > 0
