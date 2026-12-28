@@ -55,6 +55,10 @@ add_executable(phone_contacts
     src/server/databasemanager.cpp
     src/server/contactrepository.h
     src/server/contactrepository.cpp
+    src/network/networkworker.h
+    src/network/networkworker.cpp
+    src/network/protocol.h
+    src/network/protocol.cpp
 )
 
 target_link_libraries(phone_contacts PRIVATE

@@ -5,14 +5,14 @@
 #include <QUrl>
 #include <QDir>
 #include <QDebug>
-
 #include <cstdlib>
 #include <utility>
+#include <QThread>
 
+#include "network/networkworker.h"
 #include "client/contactstablemodel.h"
 #include "client/contactscontroller.h"
 #include "client/contactsproxymodel.h"
-
 #include "server/databasemanager.h"
 #include "server/contactrepository.h"
 
@@ -86,7 +86,34 @@ int main(int argc, char* argv[])
     if (engine.rootObjects().isEmpty())
         return EXIT_FAILURE;
 
+    QThread networkThread;
+
+    if (startupError.isEmpty())
+    {
+        auto* worker = new NetworkWorker;
+
+        worker->moveToThread(&networkThread);
+
+        QObject::connect(
+            &networkThread,
+            &QThread::started,
+            worker,
+            &NetworkWorker::start);
+
+        QObject::connect(
+            &networkThread,
+            &QThread::finished,
+            worker,
+            &QObject::deleteLater);
+
+        networkThread.start();
+    }
+
     const int result = app.exec();
+
+    networkThread.quit();
+
+    networkThread.wait();
 
     return startupError.isEmpty()
                ? result
