@@ -5,6 +5,7 @@
 #include <QVariantMap>
 
 class ContactsTableModel;
+class ContactRepository;
 
 class ContactsController : public QObject
 {
@@ -13,6 +14,7 @@ class ContactsController : public QObject
 public:
     explicit ContactsController(
         ContactsTableModel& model,
+        ContactRepository& repository,
         QObject* parent = nullptr);
 
     Q_INVOKABLE QString addContact(
@@ -20,7 +22,7 @@ public:
         const QString& phone,
         int country);
 
-    Q_INVOKABLE bool removeContact(int row);
+    Q_INVOKABLE QString removeContact(int row);
 
     Q_INVOKABLE QVariantMap getContact(int row) const;
 
@@ -32,4 +34,5 @@ public:
 
 private:
     ContactsTableModel& m_model;
+    ContactRepository& m_repository;
 };

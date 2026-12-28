@@ -1,20 +1,26 @@
-
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QUrl>
-#include <cstdlib>
 #include <QQmlContext>
-#include <QDateTime>
+#include <QUrl>
+#include <QDir>
+#include <QDebug>
+
+#include <cstdlib>
+#include <utility>
 
 #include "client/contactstablemodel.h"
 #include "client/contactscontroller.h"
 #include "client/contactsproxymodel.h"
 
+#include "server/databasemanager.h"
+#include "server/contactrepository.h"
+
 int main(int argc, char* argv[])
 {
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QCoreApplication::setAttribute(
+        Qt::AA_EnableHighDpiScaling);
 #endif
 
     QGuiApplication app(argc, argv);
@@ -25,23 +31,35 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationVersion(
         QStringLiteral("0.1.0"));
 
-    ContactsTableModel contactsModel;
+    const QString dbPath =
+        QDir(QCoreApplication::applicationDirPath())
+            .filePath(QStringLiteral("contacts.sqlite"));
 
-    contactsModel.addContact({
-        QStringLiteral("Иван"),
-        QStringLiteral("+8-999-123-45-67"),
-        Country::Russia,
-        QDateTime::currentMSecsSinceEpoch()
-    });
+    DatabaseManager database;
 
-    contactsModel.addContact({
-        QStringLiteral("John"),
-        QStringLiteral("+1-999-987-65-43"),
-        Country::USA,
-        QDateTime::currentMSecsSinceEpoch()
-    });
+    ContactRepository repository(database);
 
-    ContactsController contactsController(contactsModel);
+    QVector<Contact> contacts;
+
+    QString startupError = database.open(dbPath);
+
+    if (startupError.isEmpty())
+        startupError = repository.loadAll(contacts);
+
+    if (!startupError.isEmpty())
+    {
+        startupError = QStringLiteral(
+                           "Не удалось загрузить базу %1\n%2")
+                           .arg(dbPath, startupError);
+
+        qCritical().noquote() << startupError;
+    }
+
+    ContactsTableModel contactsModel(std::move(contacts));
+
+    ContactsController contactsController(
+        contactsModel,
+        repository);
 
     ContactsProxyModel contactsProxyModel;
     contactsProxyModel.setSourceModel(&contactsModel);
@@ -49,8 +67,8 @@ int main(int argc, char* argv[])
     QQmlApplicationEngine engine;
 
     engine.rootContext()->setContextProperty(
-        QStringLiteral("contactsModel"),
-        &contactsModel);
+        QStringLiteral("startupError"),
+        startupError);
 
     engine.rootContext()->setContextProperty(
         QStringLiteral("contactsController"),
@@ -66,9 +84,11 @@ int main(int argc, char* argv[])
     engine.load(mainUrl);
 
     if (engine.rootObjects().isEmpty())
-    {
         return EXIT_FAILURE;
-    }
 
-    return app.exec();
+    const int result = app.exec();
+
+    return startupError.isEmpty()
+               ? result
+               : EXIT_FAILURE;
 }

@@ -1,8 +1,18 @@
 #include "contactstablemodel.h"
+
 #include <algorithm>
+#include <utility>
 
 ContactsTableModel::ContactsTableModel(QObject* parent)
     : QAbstractTableModel(parent)
+{
+}
+
+ContactsTableModel::ContactsTableModel(
+    QVector<Contact> contacts,
+    QObject* parent)
+    : QAbstractTableModel(parent)
+    , m_contacts(std::move(contacts))
 {
 }
 

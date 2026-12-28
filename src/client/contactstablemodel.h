@@ -13,6 +13,10 @@ class ContactsTableModel : public QAbstractTableModel
 public:
     explicit ContactsTableModel(QObject* parent = nullptr);
 
+    explicit ContactsTableModel(
+        QVector<Contact> contacts,
+        QObject* parent = nullptr);
+
     int rowCount(
         const QModelIndex& parent = QModelIndex()) const override;
 

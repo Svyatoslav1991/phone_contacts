@@ -1,14 +1,17 @@
 #include "contactscontroller.h"
 #include "contactstablemodel.h"
 #include "common/contactvalidator.h"
+#include "server/contactrepository.h"
 
 #include <QDateTime>
 
 ContactsController::ContactsController(
     ContactsTableModel& model,
+    ContactRepository& repository,
     QObject* parent)
     : QObject(parent)
     , m_model(model)
+    , m_repository(repository)
 {
 }
 
@@ -34,14 +37,33 @@ QString ContactsController::addContact(
         return QStringLiteral("Контакт с таким именем уже существует");
     }
 
+    const QString insertError =
+        m_repository.insert(contact);
+
+    if (!insertError.isEmpty())
+        return insertError;
+
     m_model.addContact(contact);
 
     return QString();
 }
 
-bool ContactsController::removeContact(int row)
+QString ContactsController::removeContact(int row)
 {
-    return m_model.removeContact(row);
+    const auto contact = m_model.contactAt(row);
+
+    if (!contact)
+        return QStringLiteral("Контакт не найден");
+
+    const QString error =
+        m_repository.remove(contact->name);
+
+    if (!error.isEmpty())
+        return error;
+
+    m_model.removeContact(row);
+
+    return {};
 }
 
 QVariantMap ContactsController::getContact(int row) const
@@ -88,8 +110,13 @@ QString ContactsController::updateContact(
             "Контакт с таким именем уже существует");
     }
 
-    if (!m_model.updateContact(row, contact))
-        return QStringLiteral("Не удалось изменить контакт");
+    const QString updateError =
+        m_repository.update(oldContact->name, contact);
+
+    if (!updateError.isEmpty())
+        return updateError;
+
+    m_model.updateContact(row, contact);
 
     return {};
 }

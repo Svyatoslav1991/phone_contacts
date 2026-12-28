@@ -13,6 +13,43 @@ ApplicationWindow {
     visible: true
     title: qsTr("Phone Contacts")
 
+    Component.onCompleted: {
+        if (startupError.length > 0)
+            storageErrorDialog.showError(startupError)
+    }
+
+    Dialog {
+        id: storageErrorDialog
+
+        title: qsTr("Ошибка базы данных")
+        modal: true
+
+        anchors.centerIn: parent
+
+        width: Math.min(root.width - 48, 500)
+
+        standardButtons: Dialog.Ok
+
+        onClosed: {
+            if (startupError.length > 0)
+                root.close()
+        }
+
+        Label {
+            id: storageErrorLabel
+
+            width: parent.width
+
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
+
+        function showError(message) {
+            storageErrorLabel.text = message
+            open()
+        }
+    }
+
     Dialog {
         id: contactDialog
 
@@ -56,6 +93,7 @@ ApplicationWindow {
                     }
 
                     if (contactDialog.errorMessage.length === 0) {
+                        tableView.selectedRow = -1
                         contactDialog.accept()
                     }
                 }
@@ -119,6 +157,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
 
                 text: contactDialog.errorMessage
+                textFormat: Text.PlainText
+
                 color: "#c62828"
 
                 visible: text.length > 0
@@ -189,6 +229,8 @@ ApplicationWindow {
     RowLayout {
         id: toolbar
 
+        enabled: startupError.length === 0
+
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -245,6 +287,8 @@ ApplicationWindow {
 
     TableView {
         id: tableView
+
+        enabled: startupError.length === 0
 
         property int selectedRow: -1
 
@@ -327,9 +371,14 @@ ApplicationWindow {
             tableView.selectedRow
         )
 
-        if (row >= 0 &&
-            contactsController.removeContact(row)) {
+        if (row < 0)
+            return
+
+        const error = contactsController.removeContact(row)
+
+        if (error.length > 0)
+            storageErrorDialog.showError(error)
+        else
             tableView.selectedRow = -1
-        }
     }
 }
