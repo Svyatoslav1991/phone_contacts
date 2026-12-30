@@ -5,6 +5,11 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QVariant>
+#include <QUuid>
+#include <QSet>
+#include <algorithm>
+#include <tuple>
+#include <utility>
 
 namespace
 {
@@ -45,7 +50,7 @@ ContactRepository::ContactRepository(DatabaseManager& database)
 {
 }
 
-QString ContactRepository::loadAll(
+QString ContactRepository::loadLegacy(
     QVector<Contact>& contacts) const
 {
     QSqlQuery query(m_database.database());
@@ -149,4 +154,231 @@ QString ContactRepository::remove(const QString& name)
     query.bindValue(QStringLiteral(":name"), name);
 
     return executeChange(query);
+}
+
+namespace
+{
+using Map = ContactRepository::Map;
+
+bool newer(const Contact& a, const Contact& b)
+{
+    return std::tie(a.timestamp, a.deleted, a.writer, a.name, a.phone, a.country, a.id)
+    > std::tie(b.timestamp, b.deleted, b.writer, b.name, b.phone, b.country, b.id);
+}
+
+QString nextId(const Map& versions, const QString& name)
+{
+    const QUuid ns("{86625aa7-dee2-42ca-8893-e30063a1b08b}");
+    for (int i = 0; ; ++i)
+    {
+        const auto key = QByteArray::number(i) + ':' + name.toUtf8();
+        const auto id = QUuid::createUuidV5(ns, key).toString(QUuid::WithoutBraces);
+        if (!versions.contains(id))
+            return id;
+    }
+}
+
+Map project(const Map& versions)
+{
+    QVector<Contact> active;
+    QSet<QString> reserved;
+    for (const auto& c : versions)
+    {
+        if (!c.deleted)
+        {
+            active.append(c);
+            reserved.insert(c.name);
+        }
+    }
+
+    std::sort(active.begin(), active.end(), newer);
+    Map result;
+    for (auto c : active)
+    {
+        const QString base = c.name;
+        if (result.contains(base))
+        {
+            int n = 2;
+            do {
+                c.name = base + " (" + QString::number(n++) + ")";
+            } while (reserved.contains(c.name) || result.contains(c.name));
+        }
+        result.insert(c.name, c);
+    }
+    return result;
+}
+
+template<class F>
+QString transaction(QSqlDatabase db, F work)
+{
+    if (!db.transaction())
+        return db.lastError().text();
+
+    QString error = work();
+    if (error.isEmpty() && !db.commit())
+        error = db.lastError().text();
+    if (!error.isEmpty())
+        db.rollback();
+    return error;
+}
+}
+
+QString ContactRepository::writeVersion(const Contact& c)
+{
+    QSqlQuery q(m_database.database());
+    if (!q.prepare("INSERT OR REPLACE INTO contact_versions "
+                   "(id,writer,stamp,deleted,name,phone,country) VALUES (?,?,?,?,?,?,?)"))
+        return q.lastError().text();
+
+    q.addBindValue(c.id);
+    q.addBindValue(c.writer);
+    q.addBindValue(c.timestamp);
+    q.addBindValue(c.deleted ? 1 : 0);
+    q.addBindValue(c.name);
+    q.addBindValue(c.phone);
+    q.addBindValue(static_cast<int>(c.country));
+    return q.exec() ? QString() : q.lastError().text();
+}
+
+QString ContactRepository::loadAll(QVector<Contact>& contacts)
+{
+    m_writer = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto db = m_database.database();
+    QVector<Contact> rows;
+    const auto error = loadLegacy(rows);
+    if (!error.isEmpty())
+        return error;
+
+    if (!db.tables().contains("contact_versions"))
+    {
+        const QString migration = transaction(db, [&]() -> QString {
+            QSqlQuery q(db);
+            if (!q.exec("CREATE TABLE contact_versions (id TEXT PRIMARY KEY NOT NULL,"
+                        "writer TEXT NOT NULL, stamp INTEGER NOT NULL, deleted INTEGER NOT NULL,"
+                        "name TEXT, phone TEXT, country INTEGER)"))
+                return q.lastError().text();
+
+            for (auto c : rows)
+            {
+                c.id = nextId({}, c.name);
+                c.writer = c.id;
+                const auto e = writeVersion(c);
+                if (!e.isEmpty())
+                    return e;
+            }
+            return {};
+        });
+        if (!migration.isEmpty())
+            return migration;
+    }
+
+    QSqlQuery q(db);
+    if (!q.exec("SELECT id,writer,stamp,deleted,name,phone,country FROM contact_versions"))
+        return q.lastError().text();
+
+    Map versions;
+    while (q.next())
+    {
+        Contact c;
+        c.id = q.value(0).toString();
+        c.writer = q.value(1).toString();
+        c.timestamp = q.value(2).toLongLong();
+        c.deleted = q.value(3).toBool();
+        c.name = q.value(4).toString();
+        c.phone = q.value(5).toString();
+        c.country = static_cast<Country>(q.value(6).toInt());
+        if (QUuid(c.id).isNull() || QUuid(c.writer).isNull() ||
+            c.timestamp < 0 || c.timestamp > 9007199254740991LL ||
+            (!c.deleted && !ContactValidator::validate(c).isEmpty()))
+            return QStringLiteral("Некорректная версия контакта");
+
+        versions.insert(c.id, c);
+        m_clock = qMax(m_clock, c.timestamp);
+    }
+    if (q.lastError().isValid())
+        return q.lastError().text();
+
+    m_versions = versions;
+    m_visible = project(versions);
+    const QString mismatch = QStringLiteral("Таблицы contacts и contact_versions расходятся");
+    if (rows.size() != m_visible.size())
+        return mismatch;
+
+    for (auto& row : rows)
+    {
+        const auto c = m_visible.value(row.name);
+        if (c.id.isEmpty() || c.phone != row.phone || c.country != row.country ||
+            c.timestamp != row.timestamp)
+            return mismatch;
+        row = c;
+    }
+
+    contacts.swap(rows);
+    return {};
+}
+
+QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
+{
+    accepted = false;
+    if (local)
+    {
+        if (c.id.isEmpty())
+            c.id = nextId(m_versions, c.name);
+        c.writer = m_writer;
+        c.timestamp = qMax(c.timestamp, m_clock + 1);
+        if (c.timestamp > 9007199254740991LL)
+            return QStringLiteral("Превышен диапазон timestamp");
+    }
+    if (c.deleted)
+    {
+        c.name.clear();
+        c.phone.clear();
+        c.country = Country::Russia;
+    }
+
+    const auto it = m_versions.constFind(c.id);
+    if (it != m_versions.cend() && !newer(c, it.value()))
+        return {};
+
+    Map versions = m_versions;
+    versions.insert(c.id, c);
+    const auto next = project(versions);
+
+    const QString error = transaction(m_database.database(), [&]() -> QString {
+        QString e = writeVersion(c);
+        if (!e.isEmpty())
+            return e;
+
+        for (const auto& old : std::as_const(m_visible))
+        {
+            if (!next.contains(old.name))
+            {
+                e = remove(old.name);
+                if (!e.isEmpty())
+                    return e;
+            }
+        }
+        for (const auto& item : next)
+        {
+            const auto prev = m_visible.constFind(item.name);
+            if (prev == m_visible.cend())
+                e = insert(item);
+            else if (prev->timestamp != item.timestamp || prev->phone != item.phone ||
+                     prev->country != item.country)
+                e = update(item.name, item);
+
+            if (!e.isEmpty())
+                return e;
+        }
+        return {};
+    });
+
+    if (!error.isEmpty())
+        return error;
+
+    m_clock = qMax(m_clock, c.timestamp);
+    m_versions.swap(versions);
+    m_visible = next;
+    accepted = true;
+    return {};
 }

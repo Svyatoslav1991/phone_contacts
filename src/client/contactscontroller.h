@@ -49,9 +49,7 @@ private:
         Remote
     };
 
-    QString apply(
-        const Packet& packet,
-        Origin origin);
+    QString apply(Packet packet, Origin origin);
 
     ContactsTableModel& m_model;
 

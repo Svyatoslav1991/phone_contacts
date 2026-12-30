@@ -55,7 +55,7 @@ void NetworkWorker::start()
         this,
         [this]
         {
-            send({Packet::Ping, {}, {}});
+            send({Packet::Ping, {}});
         });
 
     m_server = new QTcpServer(this);

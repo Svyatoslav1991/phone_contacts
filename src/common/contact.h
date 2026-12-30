@@ -16,4 +16,8 @@ struct Contact
     QString phone;
     Country country = Country::Russia;
     qint64 timestamp = 0;
+
+    QString id;
+    QString writer;
+    bool deleted = false;
 };

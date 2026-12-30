@@ -20,8 +20,6 @@ struct Packet
     Kind kind = Hello;
 
     Contact person;
-
-    QString oldName;
 };
 
 Q_DECLARE_METATYPE(Packet)
