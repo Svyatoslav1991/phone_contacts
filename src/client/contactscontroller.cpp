@@ -5,6 +5,7 @@
 #include "server/contactrepository.h"
 
 #include <QDateTime>
+#include <utility>
 
 ContactsController::ContactsController(
     ContactsTableModel& model,
@@ -77,11 +78,58 @@ QString ContactsController::removeContact(int row)
     return apply({Packet::Remove, *c}, Origin::Local);
 }
 
-void ContactsController::applyRemote(const Packet& packet)
+void ContactsController::applyRemote(quint64 session, const Packet& packet)
 {
     const auto error = apply(packet, Origin::Remote);
     if (!error.isEmpty())
+    {
+        emit receiveFailed(session, error);
         emit syncError(error);
+    }
+}
+
+void ContactsController::prepareSnapshot(quint64 session)
+{
+    emit snapshotReady(session, m_repository.snapshot());
+}
+
+void ContactsController::applySnapshot(quint64 session, const ContactBatch& batch)
+{
+    const auto before = m_repository.visible();
+    bool accepted = false;
+    const auto error = m_repository.mergeBatch(batch, accepted);
+    if (!error.isEmpty())
+    {
+        emit receiveFailed(session, error);
+        return;
+    }
+
+    if (accepted)
+    {
+        const auto& after = m_repository.visible();
+        QStringList changed;
+        for (const auto& old : before)
+        {
+            const auto it = after.constFind(old.name);
+            if (it == after.cend() || it->id != old.id || it->writer != old.writer ||
+                it->timestamp != old.timestamp || it->phone != old.phone ||
+                it->country != old.country)
+                changed.append(old.name);
+        }
+
+        if (!changed.isEmpty() || before.size() != after.size())
+        {
+            QVector<Contact> rows;
+            rows.reserve(after.size());
+            for (const auto& item : after)
+                rows.append(item);
+
+            m_model.replaceContacts(std::move(rows));
+            emit snapshotApplied(changed);
+        }
+    }
+
+    emit snapshotSaved(session);
 }
 
 QString ContactsController::apply(Packet packet, Origin origin)

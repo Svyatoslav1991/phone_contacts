@@ -5,6 +5,7 @@
 #include <QTcpSocket>
 #include <QTimer>
 #include <QtEndian>
+#include <utility>
 
 namespace
 {
@@ -15,6 +16,10 @@ constexpr int RetryMs = 2000;
 constexpr int PingMs = 2000;
 constexpr int HelloMs = 5000;
 constexpr int IdleMs = 10000;
+constexpr int SyncMs = 30000;
+constexpr int MaxRecords = 100000;
+constexpr quint64 MaxSnapshotBytes = 64 * 1024 * 1024;
+constexpr qint64 WriteWindow = 128 * 1024;
 }
 
 void NetworkWorker::start()
@@ -47,6 +52,13 @@ void NetworkWorker::start()
                     : "Таймаут подключения или hello");
         });
 
+    m_syncTimeout = new QTimer(this);
+    m_syncTimeout->setSingleShot(true);
+    m_syncTimeout->setInterval(SyncMs);
+    connect(m_syncTimeout, &QTimer::timeout, this, [this] {
+        closePeer("Таймаут синхронизации");
+    });
+
     m_ping = new QTimer(this);
 
     connect(
@@ -55,6 +67,11 @@ void NetworkWorker::start()
         this,
         [this]
         {
+            if (m_ready && m_rx == Rx::Idle && !m_legacyReported)
+            {
+                m_legacyReported = true;
+                emit statusChanged(true, "Подключено · без автосинхронизации", {});
+            }
             send({Packet::Ping, {}});
         });
 
@@ -146,6 +163,10 @@ void NetworkWorker::attach(QTcpSocket* socket)
     m_timeout->start(HelloMs);
 
     m_socket = socket;
+    ++m_session;
+
+    connect(socket, &QTcpSocket::bytesWritten,
+            this, &NetworkWorker::pump, Qt::QueuedConnection);
 
     socket->setReadBufferSize(
         4 + Protocol::MaxBody);
@@ -240,22 +261,142 @@ void NetworkWorker::readFrames()
 
         m_timeout->start(IdleMs);
 
-        if (!m_ready)
-        {
-            m_ready = true;
-
-            m_ping->start(PingMs);
-
-            emit statusChanged(
-                true,
-                "Подключено",
-                {});
-        }
-        else if (packet->kind != Packet::Ping)
-        {
-            emit received(*packet);
-        }
+        handle(*packet, size);
     }
+}
+
+void NetworkWorker::handle(const Packet& packet, quint32 size)
+{
+    switch (packet.kind)
+    {
+    case Packet::Hello:
+        m_ready = true;
+        m_ping->start(PingMs);
+        emit statusChanged(false, "Проверка поддержки синхронизации", {});
+        send({Packet::SyncOffer, {}});
+        return;
+
+    case Packet::Ping:
+        return;
+
+    case Packet::SyncOffer:
+        if (m_rx != Rx::Idle)
+            break;
+        m_rx = Rx::Waiting;
+        m_tx = Tx::Preparing;
+        m_syncTimeout->start();
+        emit statusChanged(false, "Синхронизация", {});
+        emit snapshotRequested(m_session);
+        return;
+
+    case Packet::SyncBegin:
+        if (m_rx != Rx::Waiting)
+            break;
+        m_rx = Rx::Receiving;
+        m_syncTimeout->start();
+        return;
+
+    case Packet::Upsert:
+    case Packet::Remove:
+        if (m_rx != Rx::Receiving)
+        {
+            emit received(m_session, packet);
+            return;
+        }
+
+        // Текущие изменения внутри снимка тоже участвуют в выборе версии.
+        m_inBytes += size;
+        if (m_in.size() >= MaxRecords || m_inBytes > MaxSnapshotBytes)
+            return closePeer("Превышен лимит снимка");
+        m_in.append(packet.person);
+        m_syncTimeout->start();
+        return;
+
+    case Packet::SyncEnd:
+        if (m_rx != Rx::Receiving)
+            break;
+        m_rx = Rx::Applying;
+        m_syncTimeout->start();
+        emit snapshotReceived(m_session, std::move(m_in));
+        return;
+
+    case Packet::SyncAck:
+        if (m_tx != Tx::AwaitAck)
+            break;
+        m_tx = Tx::Done;
+        m_syncTimeout->start();
+        checkDone();
+        return;
+    }
+
+    closePeer("Нарушен порядок пакетов синхронизации");
+}
+
+void NetworkWorker::sendSnapshot(quint64 session, ContactBatch batch)
+{
+    if (!m_socket || session != m_session || m_tx != Tx::Preparing)
+        return;
+
+    if (batch.size() > MaxRecords)
+        return closePeer("Слишком много записей для синхронизации");
+
+    m_out = std::move(batch);
+    m_index = 0;
+    m_tx = Tx::Sending;
+    m_syncTimeout->start();
+    send({Packet::SyncBegin, {}});
+    pump();
+}
+
+void NetworkWorker::pump()
+{
+    if (!m_socket || m_tx != Tx::Sending)
+        return;
+
+    if (m_socket->bytesToWrite() < WriteWindow)
+        m_syncTimeout->start();
+
+    while (m_index < m_out.size())
+    {
+        if (m_socket->bytesToWrite() >= WriteWindow)
+            return;
+
+        const auto& c = m_out.at(m_index++);
+        send({c.deleted ? Packet::Remove : Packet::Upsert, c});
+        if (!m_socket)
+            return;
+    }
+
+    m_out = {};
+    m_tx = Tx::AwaitAck;
+    m_syncTimeout->start();
+    send({Packet::SyncEnd, {}});
+}
+
+void NetworkWorker::confirmSnapshot(quint64 session)
+{
+    if (!m_socket || session != m_session || m_rx != Rx::Applying)
+        return;
+
+    m_rx = Rx::Done;
+    m_syncTimeout->start();
+    send({Packet::SyncAck, {}});
+    checkDone();
+}
+
+void NetworkWorker::checkDone()
+{
+    if (m_rx == Rx::Done && m_tx == Tx::Done)
+    {
+        m_syncTimeout->stop();
+        emit statusChanged(true, "Подключено · синхронизация завершена", {});
+    }
+}
+
+void NetworkWorker::failReceive(quint64 session, const QString& error)
+{
+    if (session == m_session)
+        closePeer(error);
 }
 
 void NetworkWorker::closePeer(
@@ -268,6 +409,14 @@ void NetworkWorker::closePeer(
 
     m_ping->stop();
 
+    m_syncTimeout->stop();
+    m_rx = Rx::Idle;
+    m_tx = Tx::Idle;
+    m_in = {};
+    m_out = {};
+    m_inBytes = 0;
+    m_index = 0;
+    m_legacyReported = false;
     m_ready = false;
 
     m_socket->disconnect(this);

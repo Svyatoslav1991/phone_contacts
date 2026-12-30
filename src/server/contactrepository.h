@@ -14,6 +14,8 @@ public:
     explicit ContactRepository(DatabaseManager& database);
     QString loadAll(QVector<Contact>& contacts);
     QString merge(Contact& c, bool local, bool& accepted);
+    QVector<Contact> snapshot() const;
+    QString mergeBatch(const QVector<Contact>& incoming, bool& accepted);
     const Map& visible() const { return m_visible; }
 
 private:

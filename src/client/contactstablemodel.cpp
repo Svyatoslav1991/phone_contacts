@@ -103,6 +103,13 @@ QVariant ContactsTableModel::headerData(
     return QVariant();
 }
 
+void ContactsTableModel::replaceContacts(QVector<Contact> contacts)
+{
+    beginResetModel();
+    m_contacts.swap(contacts);
+    endResetModel();
+}
+
 void ContactsTableModel::addContact(const Contact& contact)
 {
     const int row = rowCount();

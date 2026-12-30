@@ -17,8 +17,14 @@ public:
 
     void send(const Packet& packet);
 
+    void sendSnapshot(quint64 session, ContactBatch batch);
+    void confirmSnapshot(quint64 session);
+    void failReceive(quint64 session, const QString& error);
+
 signals:
-    void received(Packet packet);
+    void received(quint64 session, Packet packet);
+    void snapshotRequested(quint64 session);
+    void snapshotReceived(quint64 session, ContactBatch batch);
 
     void statusChanged(
         bool online,
@@ -31,6 +37,9 @@ private:
     void attach(QTcpSocket* socket);
 
     void readFrames();
+    void handle(const Packet& packet, quint32 size);
+    void pump();
+    void checkDone();
 
     void closePeer(const QString& reason);
 
@@ -44,5 +53,19 @@ private:
 
     QTimer* m_ping = nullptr;
 
+    QTimer* m_syncTimeout = nullptr;
+
+    // Два направления обмена завершаются независимо.
+    enum class Rx { Idle, Waiting, Receiving, Applying, Done };
+    enum class Tx { Idle, Preparing, Sending, AwaitAck, Done };
+
+    Rx m_rx = Rx::Idle;
+    Tx m_tx = Tx::Idle;
+    ContactBatch m_in;
+    ContactBatch m_out;
+    int m_index = 0;
+    quint64 m_inBytes = 0;
+    quint64 m_session = 0;
+    bool m_legacyReported = false;
     bool m_ready = false;
 };

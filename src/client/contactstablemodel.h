@@ -32,6 +32,8 @@ public:
         Qt::Orientation orientation,
         int role = Qt::DisplayRole) const override;
 
+    void replaceContacts(QVector<Contact> contacts);
+
     void addContact(const Contact& contact);
 
     int rowForName(const QString& name) const;

@@ -3,6 +3,7 @@
 #include "network/protocol.h"
 
 #include <QObject>
+#include <QStringList>
 #include <QVariantMap>
 
 class ContactsTableModel;
@@ -33,10 +34,16 @@ public:
 
     Q_INVOKABLE QVariantMap getContact(int row) const;
 
-    void applyRemote(const Packet& packet);
+    void applyRemote(quint64 session, const Packet& packet);
+    void prepareSnapshot(quint64 session);
+    void applySnapshot(quint64 session, const ContactBatch& batch);
 
 signals:
     void localChange(Packet packet);
+    void snapshotReady(quint64 session, ContactBatch batch);
+    void snapshotSaved(quint64 session);
+    void receiveFailed(quint64 session, QString error);
+    void snapshotApplied(QStringList changedNames);
 
     void remoteApplied(QString key);
 

@@ -336,18 +336,50 @@ QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
         c.country = Country::Russia;
     }
 
-    const auto it = m_versions.constFind(c.id);
-    if (it != m_versions.cend() && !newer(c, it.value()))
+    return mergeBatch({c}, accepted);
+}
+
+QVector<Contact> ContactRepository::snapshot() const
+{
+    QVector<Contact> result;
+    result.reserve(m_versions.size());
+    for (const auto& item : m_versions)
+        result.append(item);
+    return result;
+}
+
+QString ContactRepository::mergeBatch(
+    const QVector<Contact>& incoming, bool& accepted)
+{
+    accepted = false;
+    Map versions = m_versions;
+    QSet<QString> changed;
+    qint64 clock = m_clock;
+
+    for (const auto& c : incoming)
+    {
+        const auto it = versions.constFind(c.id);
+        if (it != versions.cend() && !newer(c, it.value()))
+            continue;
+
+        versions.insert(c.id, c);
+        changed.insert(c.id);
+        clock = qMax(clock, c.timestamp);
+    }
+
+    if (changed.isEmpty())
         return {};
 
-    Map versions = m_versions;
-    versions.insert(c.id, c);
     const auto next = project(versions);
 
     const QString error = transaction(m_database.database(), [&]() -> QString {
-        QString e = writeVersion(c);
-        if (!e.isEmpty())
-            return e;
+        QString e;
+        for (const auto& id : std::as_const(changed))
+        {
+            e = writeVersion(versions.value(id));
+            if (!e.isEmpty())
+                return e;
+        }
 
         for (const auto& old : std::as_const(m_visible))
         {
@@ -376,7 +408,7 @@ QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
     if (!error.isEmpty())
         return error;
 
-    m_clock = qMax(m_clock, c.timestamp);
+    m_clock = clock;
     m_versions.swap(versions);
     m_visible = next;
     accepted = true;

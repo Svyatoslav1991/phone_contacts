@@ -4,8 +4,12 @@
 
 #include <QByteArray>
 #include <QMetaType>
+#include <QVector>
 
 #include <optional>
+
+using ContactBatch = QVector<Contact>;
+Q_DECLARE_METATYPE(ContactBatch)
 
 struct Packet
 {
@@ -14,7 +18,11 @@ struct Packet
         Hello,
         Ping,
         Upsert,
-        Remove
+        Remove,
+        SyncOffer,
+        SyncBegin,
+        SyncEnd,
+        SyncAck
     };
 
     Kind kind = Hello;

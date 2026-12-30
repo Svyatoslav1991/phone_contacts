@@ -98,6 +98,7 @@ int main(int argc, char* argv[])
     if (startupError.isEmpty())
     {
         qRegisterMetaType<Packet>("Packet");
+        qRegisterMetaType<ContactBatch>("ContactBatch");
 
         auto* worker = new NetworkWorker;
 
@@ -135,6 +136,19 @@ int main(int argc, char* argv[])
             &contactsController,
             &ContactsController::applyRemote,
             Qt::QueuedConnection);
+
+        QObject::connect(worker, &NetworkWorker::snapshotRequested,
+                         &contactsController, &ContactsController::prepareSnapshot,
+                         Qt::QueuedConnection);
+        QObject::connect(&contactsController, &ContactsController::snapshotReady,
+                         worker, &NetworkWorker::sendSnapshot, Qt::QueuedConnection);
+        QObject::connect(worker, &NetworkWorker::snapshotReceived,
+                         &contactsController, &ContactsController::applySnapshot,
+                         Qt::QueuedConnection);
+        QObject::connect(&contactsController, &ContactsController::snapshotSaved,
+                         worker, &NetworkWorker::confirmSnapshot, Qt::QueuedConnection);
+        QObject::connect(&contactsController, &ContactsController::receiveFailed,
+                         worker, &NetworkWorker::failReceive, Qt::QueuedConnection);
 
         networkThread.start();
     }

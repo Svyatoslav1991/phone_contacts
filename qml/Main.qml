@@ -77,15 +77,14 @@ ApplicationWindow {
 
         function onRemoteApplied(key) {
             tableView.selectedRow = -1
+            if (contactDialog.editingName === key)
+                contactDialog.markStale()
+        }
 
-            if (contactDialog.visible &&
-                contactDialog.editingName === key) {
-
-                contactDialog.stale = true
-
-                contactDialog.errorMessage =
-                    qsTr("Контакт изменён или удалён в другом окне. Откройте его заново.")
-            }
+        function onSnapshotApplied(changedNames) {
+            tableView.selectedRow = -1
+            if (changedNames.indexOf(contactDialog.editingName) >= 0)
+                contactDialog.markStale()
         }
     }
 
@@ -248,6 +247,13 @@ ApplicationWindow {
 
         onOpened: {
             nameField.forceActiveFocus()
+        }
+
+        function markStale() {
+            if (visible && editMode) {
+                stale = true
+                errorMessage = qsTr("Контакт изменён или удалён в другом окне. Откройте его заново.")
+            }
         }
 
         function openForAdd() {

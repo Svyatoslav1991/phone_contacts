@@ -16,8 +16,18 @@ QByteArray Protocol::frame(const Packet& p)
         obj["type"] = "hello";
         obj["app"] = "phone_contacts";
     }
-    else if (p.kind == Packet::Ping)
+    else if (p.kind == Packet::Ping || p.kind == Packet::SyncOffer)
+    {
         obj["type"] = "ping";
+        if (p.kind == Packet::SyncOffer)
+            obj["sync"] = 1;
+    }
+    else if (p.kind == Packet::SyncBegin)
+        obj["type"] = "sync_begin";
+    else if (p.kind == Packet::SyncEnd)
+        obj["type"] = "sync_end";
+    else if (p.kind == Packet::SyncAck)
+        obj["type"] = "sync_ack";
     else
     {
         obj["id"] = c.id;
@@ -58,7 +68,14 @@ std::optional<Packet> Protocol::decode(const QByteArray& body)
     if (type == "hello" && obj.value("app").toString() == "phone_contacts")
         return Packet{};
     if (type == "ping")
-        return Packet{Packet::Ping, {}};
+        return Packet{obj.value("sync").toInt() == 1
+                          ? Packet::SyncOffer : Packet::Ping, {}};
+    if (type == "sync_begin")
+        return Packet{Packet::SyncBegin, {}};
+    if (type == "sync_end")
+        return Packet{Packet::SyncEnd, {}};
+    if (type == "sync_ack")
+        return Packet{Packet::SyncAck, {}};
     if (type != "upsert" && type != "remove")
         return {};
 
