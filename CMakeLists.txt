@@ -39,8 +39,7 @@ if(QT_VERSION_MAJOR EQUAL 5 AND Qt5Core_VERSION VERSION_LESS "5.15.2")
     message(FATAL_ERROR "Qt 5.15.2 or newer is required")
 endif()
 
-add_executable(phone_contacts
-    src/main.cpp
+set(PHONE_CONTACTS_SOURCES
     resources/resources.qrc
     src/common/contact.h
     src/client/contactstablemodel.h
@@ -62,7 +61,7 @@ add_executable(phone_contacts
     src/client/connectionstatus.h
 )
 
-target_link_libraries(phone_contacts PRIVATE
+set(PHONE_CONTACTS_LIBRARIES
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Qml
@@ -72,6 +71,8 @@ target_link_libraries(phone_contacts PRIVATE
     Qt${QT_VERSION_MAJOR}::Sql
 )
 
+add_executable(phone_contacts src/main.cpp ${PHONE_CONTACTS_SOURCES})
+target_link_libraries(phone_contacts PRIVATE ${PHONE_CONTACTS_LIBRARIES})
 target_include_directories(phone_contacts PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
@@ -91,3 +92,22 @@ endif()
 
 message(STATUS "Qt major version: ${QT_VERSION_MAJOR}")
 message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
+
+option(PHONE_CONTACTS_BUILD_TESTS "Build Qt Test checks for contacts and QML" OFF)
+
+if(PHONE_CONTACTS_BUILD_TESTS)
+    enable_testing()
+    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
+
+    add_executable(test_contacts tests/test_contacts.cpp ${PHONE_CONTACTS_SOURCES})
+    target_include_directories(test_contacts PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_contacts PRIVATE
+        ${PHONE_CONTACTS_LIBRARIES} Qt${QT_VERSION_MAJOR}::Test)
+    if(MSVC)
+        target_compile_options(test_contacts PRIVATE /utf-8)
+    endif()
+
+    add_test(NAME contacts COMMAND test_contacts)
+    set_tests_properties(contacts PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Fusion")
+endif()
