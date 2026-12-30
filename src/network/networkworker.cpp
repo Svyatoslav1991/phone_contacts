@@ -3,38 +3,77 @@
 #include <QDebug>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QtEndian>
+
+namespace
+{
+constexpr quint16 PortA = 45454;
+constexpr quint16 PortB = 45455;
+
+constexpr int RetryMs = 2000;
+constexpr int PingMs = 2000;
+constexpr int HelloMs = 5000;
+constexpr int IdleMs = 10000;
+}
 
 void NetworkWorker::start()
 {
-    constexpr quint16 portA = 45454;
-    constexpr quint16 portB = 45455;
+    m_retry = new QTimer(this);
 
-    auto* server = new QTcpServer(this);
-
-    if (!server->listen(QHostAddress::LocalHost, portA) &&
-        !server->listen(QHostAddress::LocalHost, portB))
-    {
-        qWarning() << "TCP:" << server->errorString();
-        return;
-    }
-
-    qInfo() << "TCP listening on"
-            << server->serverPort();
+    m_retry->setSingleShot(true);
 
     connect(
-        server,
+        m_retry,
+        &QTimer::timeout,
+        this,
+        &NetworkWorker::tryConnect);
+
+    m_timeout = new QTimer(this);
+
+    m_timeout->setSingleShot(true);
+
+    m_timeout->setTimerType(Qt::PreciseTimer);
+
+    connect(
+        m_timeout,
+        &QTimer::timeout,
+        this,
+        [this]
+        {
+            closePeer(
+                m_ready
+                    ? "Нет входящих пакетов"
+                    : "Таймаут подключения или hello");
+        });
+
+    m_ping = new QTimer(this);
+
+    connect(
+        m_ping,
+        &QTimer::timeout,
+        this,
+        [this]
+        {
+            send({Packet::Ping, {}, {}});
+        });
+
+    m_server = new QTcpServer(this);
+
+    connect(
+        m_server,
         &QTcpServer::newConnection,
         this,
-        [this, server]
+        [this]
         {
             while (auto* peer =
-                   server->nextPendingConnection())
+                   m_server->nextPendingConnection())
             {
                 if (m_socket)
                 {
                     peer->abort();
                     peer->deleteLater();
+
                     continue;
                 }
 
@@ -46,18 +85,66 @@ void NetworkWorker::start()
             }
         });
 
-    if (server->serverPort() == portB)
+    tryConnect();
+}
+
+void NetworkWorker::tryConnect()
+{
+    if (m_socket)
+        return;
+
+    if (!m_server->isListening())
+    {
+        if (!m_server->listen(
+                QHostAddress::LocalHost, PortA) &&
+            !m_server->listen(
+                QHostAddress::LocalHost, PortB))
+        {
+            emit statusChanged(
+                false,
+                "Порты 45454 и 45455 недоступны",
+                m_server->errorString());
+
+            m_retry->start(RetryMs);
+
+            return;
+        }
+
+        qInfo() << "TCP listening on"
+                << m_server->serverPort();
+
+        if (m_server->serverPort() == PortA)
+        {
+            emit statusChanged(
+                false,
+                "Ожидание второго экземпляра",
+                {});
+
+            return;
+        }
+
+        emit statusChanged(
+            false,
+            "Подключение",
+            {});
+    }
+
+    if (m_server->serverPort() == PortB)
     {
         attach(new QTcpSocket(this));
 
         m_socket->connectToHost(
             QHostAddress::LocalHost,
-            portA);
+            PortA);
     }
 }
 
 void NetworkWorker::attach(QTcpSocket* socket)
 {
+    m_retry->stop();
+
+    m_timeout->start(HelloMs);
+
     m_socket = socket;
 
     socket->setReadBufferSize(
@@ -82,18 +169,21 @@ void NetworkWorker::attach(QTcpSocket* socket)
         socket,
         &QTcpSocket::disconnected,
         this,
-        &NetworkWorker::closePeer);
+        [this]
+        {
+            closePeer("Соединение закрыто");
+        });
 
     connect(
         socket,
         &QTcpSocket::errorOccurred,
         this,
-        [this]
+        [this](QAbstractSocket::SocketError code)
         {
-            qWarning() << "TCP:"
-                       << m_socket->errorString();
-
-            closePeer();
+            closePeer(
+                code == QAbstractSocket::RemoteHostClosedError
+                    ? QStringLiteral("Второй экземпляр отключился")
+                    : m_socket->errorString());
         });
 }
 
@@ -108,9 +198,10 @@ void NetworkWorker::send(const Packet& packet)
     const auto bytes = Protocol::frame(packet);
 
     if (bytes.isEmpty() ||
+        m_socket->bytesToWrite() > 1024 * 1024 ||
         m_socket->write(bytes) != bytes.size())
     {
-        closePeer();
+        closePeer("Ошибка отправки пакета");
     }
 }
 
@@ -125,11 +216,11 @@ void NetworkWorker::readFrames()
             qFromBigEndian<quint32>(
                 header.constData());
 
-        if (size == 0 || size > Protocol::MaxBody)
+        if (size == 0 ||
+            size > Protocol::MaxBody)
         {
-            qWarning() << "TCP: invalid frame size";
-
-            return closePeer();
+            return closePeer(
+                "Неверная длина пакета");
         }
 
         if (m_socket->bytesAvailable() < 4 + size)
@@ -144,31 +235,40 @@ void NetworkWorker::readFrames()
             (!m_ready && packet->kind != Packet::Hello) ||
             (m_ready && packet->kind == Packet::Hello))
         {
-            qWarning() << "TCP: invalid packet";
-
-            return closePeer();
+            return closePeer("Ошибка протокола");
         }
+
+        m_timeout->start(IdleMs);
 
         if (!m_ready)
         {
             m_ready = true;
 
-            qInfo() << "TCP: hello received";
-        }
-        else
-        {
-            qInfo() << "TCP: packet received"
-                    << packet->kind;
+            m_ping->start(PingMs);
 
+            emit statusChanged(
+                true,
+                "Подключено",
+                {});
+        }
+        else if (packet->kind != Packet::Ping)
+        {
             emit received(*packet);
         }
     }
 }
 
-void NetworkWorker::closePeer()
+void NetworkWorker::closePeer(
+    const QString& reason)
 {
     if (!m_socket)
         return;
+
+    m_timeout->stop();
+
+    m_ping->stop();
+
+    m_ready = false;
 
     m_socket->disconnect(this);
 
@@ -178,7 +278,20 @@ void NetworkWorker::closePeer()
 
     m_socket = nullptr;
 
-    m_ready = false;
+    if (m_server->serverPort() == PortB)
+    {
+        emit statusChanged(
+            false,
+            "Переподключение",
+            reason);
 
-    qInfo() << "TCP: disconnected";
+        m_retry->start(RetryMs);
+    }
+    else
+    {
+        emit statusChanged(
+            false,
+            "Ожидание подключения",
+            reason);
+    }
 }

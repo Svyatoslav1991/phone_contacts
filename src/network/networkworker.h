@@ -4,7 +4,9 @@
 
 #include <QObject>
 
+class QTcpServer;
 class QTcpSocket;
+class QTimer;
 
 class NetworkWorker : public QObject
 {
@@ -18,14 +20,29 @@ public:
 signals:
     void received(Packet packet);
 
+    void statusChanged(
+        bool online,
+        QString text,
+        QString error);
+
 private:
+    void tryConnect();
+
     void attach(QTcpSocket* socket);
 
     void readFrames();
 
-    void closePeer();
+    void closePeer(const QString& reason);
+
+    QTcpServer* m_server = nullptr;
 
     QTcpSocket* m_socket = nullptr;
+
+    QTimer* m_retry = nullptr;
+
+    QTimer* m_timeout = nullptr;
+
+    QTimer* m_ping = nullptr;
 
     bool m_ready = false;
 };

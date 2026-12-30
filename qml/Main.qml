@@ -5,6 +5,53 @@ import QtQuick.Layouts 1.15
 ApplicationWindow {
     id: root
 
+    footer: Rectangle {
+        implicitHeight: 36
+
+        color: "#f3f5f7"
+
+        RowLayout {
+            anchors.fill: parent
+
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+
+            spacing: 8
+
+            Rectangle {
+                implicitWidth: 10
+                implicitHeight: 10
+
+                radius: 5
+
+                color: startupError.length > 0
+                       ? "#b42318"
+                       : connectionStatus.online
+                         ? "#16803c"
+                         : connectionStatus.error.length > 0
+                           ? "#b42318"
+                           : "#b26a00"
+            }
+
+            Label {
+                Layout.fillWidth: true
+
+                color: "#243244"
+
+                textFormat: Text.PlainText
+
+                elide: Text.ElideRight
+
+                text: startupError.length > 0
+                      ? qsTr("Сеть отключена из-за ошибки БД")
+                      : "TCP · " + connectionStatus.text
+                        + (connectionStatus.error.length > 0
+                           ? " — " + connectionStatus.error
+                           : "")
+            }
+        }
+    }
+
     width: 1000
     height: 600
     minimumWidth: 640

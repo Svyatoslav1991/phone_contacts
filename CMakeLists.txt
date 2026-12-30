@@ -59,6 +59,7 @@ add_executable(phone_contacts
     src/network/networkworker.cpp
     src/network/protocol.h
     src/network/protocol.cpp
+    src/client/connectionstatus.h
 )
 
 target_link_libraries(phone_contacts PRIVATE

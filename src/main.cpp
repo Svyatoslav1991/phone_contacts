@@ -15,6 +15,7 @@
 #include "client/contactsproxymodel.h"
 #include "server/databasemanager.h"
 #include "server/contactrepository.h"
+#include "client/connectionstatus.h"
 
 int main(int argc, char* argv[])
 {
@@ -64,7 +65,13 @@ int main(int argc, char* argv[])
     ContactsProxyModel contactsProxyModel;
     contactsProxyModel.setSourceModel(&contactsModel);
 
+    ConnectionStatus connectionStatus;
+
     QQmlApplicationEngine engine;
+
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("connectionStatus"),
+        &connectionStatus);
 
     engine.rootContext()->setContextProperty(
         QStringLiteral("startupError"),
@@ -105,6 +112,13 @@ int main(int argc, char* argv[])
             &QThread::finished,
             worker,
             &QObject::deleteLater);
+
+        QObject::connect(
+            worker,
+            &NetworkWorker::statusChanged,
+            &connectionStatus,
+            &ConnectionStatus::update,
+            Qt::QueuedConnection);
 
         networkThread.start();
     }
