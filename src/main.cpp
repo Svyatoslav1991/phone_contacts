@@ -97,6 +97,8 @@ int main(int argc, char* argv[])
 
     if (startupError.isEmpty())
     {
+        qRegisterMetaType<Packet>("Packet");
+
         auto* worker = new NetworkWorker;
 
         worker->moveToThread(&networkThread);
@@ -118,6 +120,20 @@ int main(int argc, char* argv[])
             &NetworkWorker::statusChanged,
             &connectionStatus,
             &ConnectionStatus::update,
+            Qt::QueuedConnection);
+
+        QObject::connect(
+            &contactsController,
+            &ContactsController::localChange,
+            worker,
+            &NetworkWorker::send,
+            Qt::QueuedConnection);
+
+        QObject::connect(
+            worker,
+            &NetworkWorker::received,
+            &contactsController,
+            &ContactsController::applyRemote,
             Qt::QueuedConnection);
 
         networkThread.start();

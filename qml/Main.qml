@@ -65,6 +65,30 @@ ApplicationWindow {
             storageErrorDialog.showError(startupError)
     }
 
+    Connections {
+        target: contactsController
+
+        function onSyncError(message) {
+            storageErrorDialog.showError(
+                message,
+                qsTr("Ошибка синхронизации")
+            )
+        }
+
+        function onRemoteApplied(key) {
+            tableView.selectedRow = -1
+
+            if (contactDialog.visible &&
+                contactDialog.editingName === key) {
+
+                contactDialog.stale = true
+
+                contactDialog.errorMessage =
+                    qsTr("Контакт изменён или удалён в другом окне. Откройте его заново.")
+            }
+        }
+    }
+
     Dialog {
         id: storageErrorDialog
 
@@ -91,8 +115,11 @@ ApplicationWindow {
             wrapMode: Text.Wrap
         }
 
-        function showError(message) {
+        function showError(message, heading) {
+            title = heading || qsTr("Ошибка базы данных")
+
             storageErrorLabel.text = message
+
             open()
         }
     }
@@ -101,8 +128,12 @@ ApplicationWindow {
         id: contactDialog
 
         property string errorMessage: ""
-        property int editingRow: -1
-        readonly property bool editMode: editingRow >= 0
+
+        property string editingName: ""
+
+        property bool stale: false
+
+        readonly property bool editMode: editingName.length > 0
 
         title: editMode
                ? qsTr("Редактирование контакта")
@@ -115,6 +146,8 @@ ApplicationWindow {
 
         footer: DialogButtonBox {
             Button {
+                enabled: !contactDialog.stale
+
                 text: contactDialog.editMode
                       ? qsTr("Сохранить")
                       : qsTr("Добавить")
@@ -124,19 +157,19 @@ ApplicationWindow {
                 onClicked: {
                     if (contactDialog.editMode) {
                         contactDialog.errorMessage =
-                            contactsController.updateContact(
-                                contactDialog.editingRow,
-                                nameField.text,
-                                phoneField.text,
-                                countryComboBox.currentValue
-                            )
+                                contactsController.updateContact(
+                                    contactDialog.editingName,
+                                    nameField.text,
+                                    phoneField.text,
+                                    countryComboBox.currentValue
+                                    )
                     } else {
                         contactDialog.errorMessage =
-                            contactsController.addContact(
-                                nameField.text,
-                                phoneField.text,
-                                countryComboBox.currentValue
-                            )
+                                contactsController.addContact(
+                                    nameField.text,
+                                    phoneField.text,
+                                    countryComboBox.currentValue
+                                    )
                     }
 
                     if (contactDialog.errorMessage.length === 0) {
@@ -218,11 +251,14 @@ ApplicationWindow {
         }
 
         function openForAdd() {
-            editingRow = -1
+            editingName = ""
+            stale = false
             errorMessage = ""
 
             nameField.clear()
+
             countryComboBox.currentIndex = 0
+
             phoneField.clear()
 
             open()
@@ -234,7 +270,9 @@ ApplicationWindow {
             if (contact.name === undefined)
                 return
 
-            editingRow = row
+            editingName = contact.name
+
+            stale = false
             errorMessage = ""
 
             nameField.text = contact.name
@@ -356,11 +394,11 @@ ApplicationWindow {
 
         columnWidthProvider: function(column) {
             switch (column) {
-                case 0: return 60
-                case 1: return 150
-                case 2: return 250
-                case 3: return 220
-                default: return 100
+            case 0: return 60
+            case 1: return 150
+            case 2: return 250
+            case 3: return 220
+            default: return 100
             }
         }
 
@@ -406,8 +444,8 @@ ApplicationWindow {
 
     function editSelectedContact() {
         let row = contactsProxyModel.sourceRow(
-            tableView.selectedRow
-        )
+                tableView.selectedRow
+                )
 
         if (row >= 0)
             contactDialog.openForEdit(row)
@@ -415,8 +453,8 @@ ApplicationWindow {
 
     function removeSelectedContact() {
         let row = contactsProxyModel.sourceRow(
-            tableView.selectedRow
-        )
+                tableView.selectedRow
+                )
 
         if (row < 0)
             return

@@ -34,7 +34,7 @@ public:
 
     void addContact(const Contact& contact);
 
-    bool containsContact(const QString& name) const;
+    int rowForName(const QString& name) const;
 
     bool removeContact(int row);
 

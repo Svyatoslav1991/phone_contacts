@@ -1,6 +1,5 @@
 #include "contactstablemodel.h"
 
-#include <algorithm>
 #include <utility>
 
 ContactsTableModel::ContactsTableModel(QObject* parent)
@@ -115,15 +114,16 @@ void ContactsTableModel::addContact(const Contact& contact)
     endInsertRows();
 }
 
-bool ContactsTableModel::containsContact(const QString& name) const
+int ContactsTableModel::rowForName(
+    const QString& name) const
 {
-    return std::any_of(
-        m_contacts.cbegin(),
-        m_contacts.cend(),
-        [&name](const Contact& contact)
-        {
-            return contact.name == name;
-        });
+    for (int row = 0; row < rowCount(); ++row)
+    {
+        if (m_contacts.at(row).name == name)
+            return row;
+    }
+
+    return -1;
 }
 
 bool ContactsTableModel::removeContact(int row)

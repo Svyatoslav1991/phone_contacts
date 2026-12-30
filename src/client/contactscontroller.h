@@ -1,7 +1,8 @@
 #pragma once
 
+#include "network/protocol.h"
+
 #include <QObject>
-#include <QString>
 #include <QVariantMap>
 
 class ContactsTableModel;
@@ -22,17 +23,37 @@ public:
         const QString& phone,
         int country);
 
-    Q_INVOKABLE QString removeContact(int row);
-
-    Q_INVOKABLE QVariantMap getContact(int row) const;
-
     Q_INVOKABLE QString updateContact(
-        int row,
+        const QString& oldName,
         const QString& name,
         const QString& phone,
         int country);
 
+    Q_INVOKABLE QString removeContact(int row);
+
+    Q_INVOKABLE QVariantMap getContact(int row) const;
+
+    void applyRemote(const Packet& packet);
+
+signals:
+    void localChange(Packet packet);
+
+    void remoteApplied(QString key);
+
+    void syncError(QString message);
+
 private:
+    enum class Origin
+    {
+        Local,
+        Remote
+    };
+
+    QString apply(
+        const Packet& packet,
+        Origin origin);
+
     ContactsTableModel& m_model;
+
     ContactRepository& m_repository;
 };
