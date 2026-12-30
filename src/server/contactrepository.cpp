@@ -1,5 +1,6 @@
 #include "contactrepository.h"
 #include "databasemanager.h"
+#include "network/protocol.h"
 #include "common/contactvalidator.h"
 
 #include <QSqlError>
@@ -81,7 +82,7 @@ QString ContactRepository::loadLegacy(
             query.value(3).toLongLong(&timestampOk);
 
         if (!timestampOk ||
-            !ContactValidator::validate(contact).isEmpty())
+            !ContactValidator::validateStored(contact).isEmpty())
         {
             return QStringLiteral(
                 "В базе обнаружена некорректная запись");
@@ -289,7 +290,7 @@ QString ContactRepository::loadAll(QVector<Contact>& contacts)
         c.country = static_cast<Country>(q.value(6).toInt());
         if (QUuid(c.id).isNull() || QUuid(c.writer).isNull() ||
             c.timestamp < 0 || c.timestamp > 9007199254740991LL ||
-            (!c.deleted && !ContactValidator::validate(c).isEmpty()))
+            (!c.deleted && !ContactValidator::validateStored(c).isEmpty()))
             return QStringLiteral("Некорректная версия контакта");
 
         versions.insert(c.id, c);
@@ -334,6 +335,30 @@ QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
         c.name.clear();
         c.phone.clear();
         c.country = Country::Russia;
+    }
+
+    // Здесь уже определены ID, writer и окончательная метка времени.
+    if (local)
+    {
+        if (!c.deleted)
+        {
+            // Суффикс « (2)» добавляет проекция при конфликте имён.
+            // При правке телефона не отправляем длинный служебный суффикс.
+            if (c.name.size() > ContactValidator::MaxNameLength)
+            {
+                const auto shown = m_visible.constFind(c.name);
+                const auto original = m_versions.constFind(c.id);
+                if (shown != m_visible.cend() && shown->id == c.id &&
+                    original != m_versions.cend())
+                    c.name = original->name;
+            }
+
+            const auto error = ContactValidator::validate(c);
+            if (!error.isEmpty())
+                return error;
+        }
+        if (Protocol::frame({c.deleted ? Packet::Remove : Packet::Upsert, c}).isEmpty())
+            return QStringLiteral("Запись превышает размер сетевого пакета");
     }
 
     return mergeBatch({c}, accepted);

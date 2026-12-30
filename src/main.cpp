@@ -95,8 +95,11 @@ int main(int argc, char* argv[])
 
     QThread networkThread;
 
-    if (startupError.isEmpty())
-    {
+    auto startNetwork = [&] {
+        if (!startupError.isEmpty() || networkThread.isRunning() ||
+            !contactsController.repairMessage().isEmpty())
+            return;
+
         qRegisterMetaType<Packet>("Packet");
         qRegisterMetaType<ContactBatch>("ContactBatch");
 
@@ -151,7 +154,11 @@ int main(int argc, char* argv[])
                          worker, &NetworkWorker::failReceive, Qt::QueuedConnection);
 
         networkThread.start();
-    }
+    };
+
+    QObject::connect(&contactsController, &ContactsController::repairChanged,
+                     &app, startNetwork);
+    startNetwork();
 
     const int result = app.exec();
 

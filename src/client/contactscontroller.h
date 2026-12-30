@@ -12,12 +12,20 @@ class ContactRepository;
 class ContactsController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantList countries READ countries CONSTANT)
+    Q_PROPERTY(int maxNameLength READ maxNameLength CONSTANT)
+    Q_PROPERTY(QString repairMessage READ repairMessage NOTIFY repairChanged)
 
 public:
     explicit ContactsController(
         ContactsTableModel& model,
         ContactRepository& repository,
         QObject* parent = nullptr);
+
+    QVariantList countries() const;
+    int maxNameLength() const;
+    QString repairMessage() const { return m_repairMessage; }
+    Q_INVOKABLE int repairRow() const;
 
     Q_INVOKABLE QString addContact(
         const QString& name,
@@ -39,6 +47,7 @@ public:
     void applySnapshot(quint64 session, const ContactBatch& batch);
 
 signals:
+    void repairChanged();
     void localChange(Packet packet);
     void snapshotReady(quint64 session, ContactBatch batch);
     void snapshotSaved(quint64 session);
@@ -50,6 +59,10 @@ signals:
     void syncError(QString message);
 
 private:
+    void checkStoredContacts();
+    QString m_repairMessage;
+    QString m_repairId;
+
     enum class Origin
     {
         Local,

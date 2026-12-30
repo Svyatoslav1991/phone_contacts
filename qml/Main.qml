@@ -5,8 +5,10 @@ import QtQuick.Layouts 1.15
 ApplicationWindow {
     id: root
 
+    readonly property bool repairing: contactsController.repairMessage.length > 0
+
     footer: Rectangle {
-        implicitHeight: 36
+        implicitHeight: 42
 
         color: "#f3f5f7"
 
@@ -24,7 +26,7 @@ ApplicationWindow {
 
                 radius: 5
 
-                color: startupError.length > 0
+                color: startupError.length > 0 || root.repairing
                        ? "#b42318"
                        : connectionStatus.online
                          ? "#16803c"
@@ -44,10 +46,16 @@ ApplicationWindow {
 
                 text: startupError.length > 0
                       ? qsTr("Сеть отключена из-за ошибки БД")
+                      : root.repairing ? contactsController.repairMessage
                       : "TCP · " + connectionStatus.text
                         + (connectionStatus.error.length > 0
                            ? " — " + connectionStatus.error
                            : "")
+            }
+            Button {
+                visible: root.repairing
+                text: qsTr("Исправить")
+                onClicked: contactDialog.openForRepair()
             }
         }
     }
@@ -77,12 +85,16 @@ ApplicationWindow {
 
         function onRemoteApplied(key) {
             tableView.selectedRow = -1
+            if (cellEditor.editingName === key)
+                cellEditor.markStale()
             if (contactDialog.editingName === key)
                 contactDialog.markStale()
         }
 
         function onSnapshotApplied(changedNames) {
             tableView.selectedRow = -1
+            if (changedNames.indexOf(cellEditor.editingName) >= 0)
+                cellEditor.markStale()
             if (changedNames.indexOf(contactDialog.editingName) >= 0)
                 contactDialog.markStale()
         }
@@ -123,173 +135,15 @@ ApplicationWindow {
         }
     }
 
-    Dialog {
+    ContactDialog {
         id: contactDialog
+        onSaved: tableView.selectedRow = -1
+    }
 
-        property string errorMessage: ""
-
-        property string editingName: ""
-
-        property bool stale: false
-
-        readonly property bool editMode: editingName.length > 0
-
-        title: editMode
-               ? qsTr("Редактирование контакта")
-               : qsTr("Добавление контакта")
-
-        modal: true
-
-        anchors.centerIn: parent
-        width: 400
-
-        footer: DialogButtonBox {
-            Button {
-                enabled: !contactDialog.stale
-
-                text: contactDialog.editMode
-                      ? qsTr("Сохранить")
-                      : qsTr("Добавить")
-
-                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-
-                onClicked: {
-                    if (contactDialog.editMode) {
-                        contactDialog.errorMessage =
-                                contactsController.updateContact(
-                                    contactDialog.editingName,
-                                    nameField.text,
-                                    phoneField.text,
-                                    countryComboBox.currentValue
-                                    )
-                    } else {
-                        contactDialog.errorMessage =
-                                contactsController.addContact(
-                                    nameField.text,
-                                    phoneField.text,
-                                    countryComboBox.currentValue
-                                    )
-                    }
-
-                    if (contactDialog.errorMessage.length === 0) {
-                        tableView.selectedRow = -1
-                        contactDialog.accept()
-                    }
-                }
-            }
-
-            Button {
-                text: qsTr("Отмена")
-
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-            }
-        }
-
-        ColumnLayout {
-            width: parent.width
-            spacing: 10
-
-            Label {
-                text: qsTr("Наименование")
-            }
-
-            TextField {
-                id: nameField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Введите имя")
-            }
-
-            Label {
-                text: qsTr("Страна")
-            }
-
-            ComboBox {
-                id: countryComboBox
-                Layout.fillWidth: true
-
-                textRole: "name"
-                valueRole: "code"
-
-                model: [
-                    { name: "Россия", code: 8 },
-                    { name: "США", code: 1 },
-                    { name: "Украина", code: 38 }
-                ]
-            }
-
-            Label {
-                text: qsTr("Телефон")
-            }
-
-            TextField {
-                id: phoneField
-                Layout.fillWidth: true
-
-                inputMask: countryComboBox.currentValue === 38
-                           ? "+00-000-000-00-00;_"
-                           : "+0-000-000-00-00;_"
-
-                inputMethodHints: Qt.ImhDialableCharactersOnly
-            }
-
-            Label {
-                Layout.fillWidth: true
-
-                text: contactDialog.errorMessage
-                textFormat: Text.PlainText
-
-                color: "#c62828"
-
-                visible: text.length > 0
-                wrapMode: Text.WordWrap
-            }
-        }
-
-        onOpened: {
-            nameField.forceActiveFocus()
-        }
-
-        function markStale() {
-            if (visible && editMode) {
-                stale = true
-                errorMessage = qsTr("Контакт изменён или удалён в другом окне. Откройте его заново.")
-            }
-        }
-
-        function openForAdd() {
-            editingName = ""
-            stale = false
-            errorMessage = ""
-
-            nameField.clear()
-
-            countryComboBox.currentIndex = 0
-
-            phoneField.clear()
-
-            open()
-        }
-
-        function openForEdit(row) {
-            let contact = contactsController.getContact(row)
-
-            if (contact.name === undefined)
-                return
-
-            editingName = contact.name
-
-            stale = false
-            errorMessage = ""
-
-            nameField.text = contact.name
-
-            countryComboBox.currentIndex =
-                countryComboBox.indexOfValue(contact.country)
-
-            phoneField.text = contact.phone
-
-            open()
-        }
+    CellEditor {
+        id: cellEditor
+        parent: root.contentItem
+        onSaved: tableView.selectedRow = -1
     }
 
     Menu {
@@ -351,6 +205,7 @@ ApplicationWindow {
 
         TextField {
             id: searchField
+            objectName: "searchField"
 
             Layout.fillWidth: true
 
@@ -378,6 +233,7 @@ ApplicationWindow {
 
     TableView {
         id: tableView
+        objectName: "contactsTable"
 
         enabled: startupError.length === 0
 
@@ -409,7 +265,10 @@ ApplicationWindow {
         }
 
         delegate: Rectangle {
+            id: cell
+            objectName: "cell_" + row + "_" + column
             implicitHeight: 40
+            clip: true
 
             color: tableView.selectedRow === row
                    ? "#cce4ff"
@@ -418,8 +277,13 @@ ApplicationWindow {
             border.color: "#cccccc"
 
             Text {
-                anchors.centerIn: parent
-                text: display
+                anchors.fill: parent
+                anchors.margins: 6
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: typeof display === "undefined" || display === null ? "" : String(display)
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
                 color: "#222222"
             }
 
@@ -438,7 +302,8 @@ ApplicationWindow {
                 onDoubleClicked: function(mouse) {
                     if (mouse.button === Qt.LeftButton) {
                         tableView.selectedRow = row
-                        root.editSelectedContact()
+                        if (column > 0)
+                            cellEditor.begin(cell, contactsProxyModel.sourceRow(row), column)
                     }
                 }
             }

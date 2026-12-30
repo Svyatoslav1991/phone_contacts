@@ -1,6 +1,8 @@
-
 <RCC>
     <qresource prefix="/">
         <file alias="qml/Main.qml">../qml/Main.qml</file>
+        <file alias="qml/PhoneField.qml">../qml/PhoneField.qml</file>
+        <file alias="qml/ContactDialog.qml">../qml/ContactDialog.qml</file>
+        <file alias="qml/CellEditor.qml">../qml/CellEditor.qml</file>
     </qresource>
 </RCC>

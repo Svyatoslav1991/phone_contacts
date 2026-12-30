@@ -45,5 +45,7 @@ public:
     bool updateContact(int row, const Contact& contact);
 
 private:
+    void notifyNumbers(int first);
+
     QVector<Contact> m_contacts;
 };

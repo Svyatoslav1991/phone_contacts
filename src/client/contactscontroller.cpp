@@ -15,6 +15,60 @@ ContactsController::ContactsController(
     , m_model(model)
     , m_repository(repository)
 {
+    checkStoredContacts();
+}
+
+QVariantList ContactsController::countries() const
+{
+    QVariantList result;
+    for (const auto& rule : ContactValidator::countries())
+    {
+        result.append(QVariantMap{
+            {"name", rule.label},
+            {"code", static_cast<int>(rule.country)},
+            {"prefixes", rule.prefixes}
+        });
+    }
+    return result;
+}
+
+int ContactsController::maxNameLength() const
+{
+    return ContactValidator::MaxNameLength;
+}
+
+void ContactsController::checkStoredContacts()
+{
+    m_repairId.clear();
+    m_repairMessage.clear();
+    // Проверяем исходные имена до добавления суффиксов при конфликте.
+    const auto versions = m_repository.snapshot();
+    for (const auto& item : versions)
+    {
+        if (item.deleted)
+            continue;
+        const auto issue = ContactValidator::validate(item);
+        if (!issue.isEmpty())
+        {
+            m_repairId = item.id;
+            m_repairMessage = QStringLiteral("Синхронизация приостановлена. %1").arg(issue);
+            break;
+        }
+    }
+}
+
+int ContactsController::repairRow() const
+{
+    if (!m_repairId.isEmpty())
+    {
+        for (int i = 0; i < m_model.rowCount(); ++i)
+        {
+            const auto c = m_model.contactAt(i);
+            if (c && c->id == m_repairId)
+                return i;
+        }
+    }
+    return -1;
 }
 
 QVariantMap ContactsController::getContact(int row) const
@@ -140,7 +194,8 @@ QString ContactsController::apply(Packet packet, Origin origin)
     const bool local = origin == Origin::Local;
     auto& c = packet.person;
     c.deleted = packet.kind == Packet::Remove;
-    if (!c.deleted)
+    // Локальную запись проверяет репозиторий после назначения ID.
+    if (!local && !c.deleted)
     {
         const auto error = ContactValidator::validate(c);
         if (!error.isEmpty())
@@ -184,7 +239,14 @@ QString ContactsController::apply(Packet packet, Origin origin)
     }
 
     if (local)
+    {
         emit localChange(packet);
+        if (!m_repairId.isEmpty())
+        {
+            checkStoredContacts();
+            emit repairChanged();
+        }
+    }
 
     return {};
 }

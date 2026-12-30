@@ -1,6 +1,17 @@
 #include "contactstablemodel.h"
 
+#include "common/contactvalidator.h"
+#include <algorithm>
 #include <utility>
+
+namespace
+{
+bool byName(const Contact& a, const Contact& b)
+{
+    const int result = QString::compare(a.name, b.name, Qt::CaseInsensitive);
+    return result == 0 ? a.name < b.name : result < 0;
+}
+}
 
 ContactsTableModel::ContactsTableModel(QObject* parent)
     : QAbstractTableModel(parent)
@@ -13,6 +24,7 @@ ContactsTableModel::ContactsTableModel(
     : QAbstractTableModel(parent)
     , m_contacts(std::move(contacts))
 {
+    std::sort(m_contacts.begin(), m_contacts.end(), byName);
 }
 
 int ContactsTableModel::rowCount(const QModelIndex& parent) const
@@ -52,16 +64,9 @@ QVariant ContactsTableModel::data(
         return index.row() + 1;
 
     case 1:
-        switch (contact.country)
-        {
-        case Country::Russia:
-            return QStringLiteral("Россия");
-        case Country::USA:
-            return QStringLiteral("США");
-        case Country::Ukraine:
-            return QStringLiteral("Украина");
-        }
-        return QVariant();
+        if (const auto* rule = ContactValidator::rule(contact.country))
+            return rule->label;
+        return {};
 
     case 2:
         return contact.name;
@@ -105,6 +110,7 @@ QVariant ContactsTableModel::headerData(
 
 void ContactsTableModel::replaceContacts(QVector<Contact> contacts)
 {
+    std::sort(contacts.begin(), contacts.end(), byName);
     beginResetModel();
     m_contacts.swap(contacts);
     endResetModel();
@@ -112,13 +118,23 @@ void ContactsTableModel::replaceContacts(QVector<Contact> contacts)
 
 void ContactsTableModel::addContact(const Contact& contact)
 {
-    const int row = rowCount();
+    const auto pos = std::lower_bound(m_contacts.cbegin(), m_contacts.cend(),
+                                      contact, byName);
+    const int row = static_cast<int>(pos - m_contacts.cbegin());
 
     beginInsertRows(QModelIndex(), row, row);
 
-    m_contacts.append(contact);
+    m_contacts.insert(row, contact);
 
     endInsertRows();
+    notifyNumbers(row + 1);
+}
+
+void ContactsTableModel::notifyNumbers(int first)
+{
+    // «№» — вычисляемое поле. Его использует и фильтр по всем столбцам.
+    if (first < rowCount())
+        emit dataChanged(index(first, 0), index(rowCount() - 1, 0), {Qt::DisplayRole});
 }
 
 int ContactsTableModel::rowForName(
@@ -143,6 +159,7 @@ bool ContactsTableModel::removeContact(int row)
     m_contacts.removeAt(row);
 
     endRemoveRows();
+    notifyNumbers(row);
 
     return true;
 }
@@ -160,6 +177,10 @@ bool ContactsTableModel::updateContact(
     const Contact& contact)
 {
     if (row < 0 || row >= m_contacts.size())
+        return false;
+
+    // Переименование контроллер проводит как удаление и вставку.
+    if (m_contacts.at(row).name != contact.name)
         return false;
 
     m_contacts[row] = contact;
