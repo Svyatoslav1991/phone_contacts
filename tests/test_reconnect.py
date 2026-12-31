@@ -115,19 +115,25 @@ def receive(sock):
     return json.loads(read(sock, size))
 
 
-@contextmanager
-def peer(process):
+def connect_when_ready(process):
+    # До listen() Windows может вернуть как отказ, так и тайм-аут первой попытки.
+    # После подключения тайм-ауты чтения уже означают ошибку протокола.
     deadline = time.monotonic() + 12
     while True:
-        require(process.poll() is None, "Проверьте путь к Qt и плагины")
+        code = process.poll()
+        require(code is None, f"Приложение завершилось с кодом {code}")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"Приложение не открыло {HOST}:{PORT} за 12 с")
         try:
-            sock = socket.create_connection((HOST, PORT), timeout=2)
-            break
-        except ConnectionRefusedError:
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(0.1)
-    with sock:
+            return socket.create_connection((HOST, PORT), timeout=min(2, remaining))
+        except (ConnectionRefusedError, TimeoutError, socket.timeout):
+            time.sleep(max(0, min(0.1, deadline - time.monotonic())))
+
+
+@contextmanager
+def peer(process):
+    with connect_when_ready(process) as sock:
         sock.settimeout(6)
         require(receive(sock) == HELLO, "Неверный hello")
         sock.sendall(frame(HELLO))
