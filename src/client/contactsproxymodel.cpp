@@ -1,12 +1,13 @@
 #include "contactsproxymodel.h"
 
-ContactsProxyModel::ContactsProxyModel(QObject* parent)
-    : QSortFilterProxyModel(parent)
+ContactsProxyModel::ContactsProxyModel(QObject* parent) : QSortFilterProxyModel(parent)
 {
     setFilterCaseSensitivity(Qt::CaseInsensitive);
     setFilterKeyColumn(-1);
     setDynamicSortFilter(true);
 }
+
+//------------------------------------------------------------------------------
 
 int ContactsProxyModel::sourceRow(int proxyRow) const
 {

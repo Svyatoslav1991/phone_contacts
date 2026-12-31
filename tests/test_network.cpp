@@ -1,6 +1,7 @@
 #include "client/connectionstatus.h"
 #include "fixtures.h"
 #include "network/networkworker.h"
+#include <QHostAddress>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QtTest>
@@ -29,6 +30,9 @@ private slots:
         port = a.serverPort();
         backup = b.serverPort();
     }
+
+    //------------------------------------------------------------------------------
+
     void status()
     {
         ConnectionStatus status;
@@ -43,6 +47,9 @@ private slots:
         QCOMPARE(status.text(), QString("A"));
         QCOMPARE(changed.count(), 3);
     }
+
+    //------------------------------------------------------------------------------
+
     void fragmentAndJoin()
     {
         NetworkWorker worker(port, backup);
@@ -71,6 +78,9 @@ private slots:
         worker.failReceive(events.at(0).at(0).toULongLong(), "rollback");
         QTRY_COMPARE(sock.state(), QAbstractSocket::UnconnectedState);
     }
+
+    //------------------------------------------------------------------------------
+
     void badFrames_data()
     {
         QTest::addColumn<QByteArray>("data");
@@ -85,6 +95,9 @@ private slots:
         QTest::newRow("early-ack") << hello + frame(Packet::SyncAck);
         QTest::newRow("two-offers") << hello + frame(Packet::SyncOffer) + frame(Packet::SyncOffer);
     }
+
+    //------------------------------------------------------------------------------
+
     void badFrames()
     {
         QFETCH(QByteArray, data);
@@ -100,6 +113,9 @@ private slots:
         QCOMPARE(events.count(), 0);
         QVERIFY(!status.last().last().toString().isEmpty());
     }
+
+    //------------------------------------------------------------------------------
+
     void snapshotLimits()
     {
         NetworkWorker worker(port, backup);
@@ -116,6 +132,8 @@ private slots:
         QTRY_COMPARE(sock.state(), QAbstractSocket::UnconnectedState);
         QVERIFY(status.last().last().toString().contains("Слишком много"));
     }
+
+    //------------------------------------------------------------------------------
 
     void syncTimeout()
     {
@@ -137,12 +155,17 @@ private slots:
         QVERIFY(status.last().last().toString().contains("Таймаут синхронизации"));
     }
 
+    //------------------------------------------------------------------------------
+
     void timeout_data()
     {
         QTest::addColumn<bool>("hello");
         QTest::newRow("handshake") << false;
         QTest::newRow("idle") << true;
     }
+
+    //------------------------------------------------------------------------------
+
     void timeout()
     {
         QFETCH(bool, hello);
@@ -157,6 +180,9 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(sock.state(), QAbstractSocket::UnconnectedState, 13000);
         QVERIFY(status.last().last().toString().contains(hello ? "Нет входящих" : "Таймаут"));
     }
+
+    //------------------------------------------------------------------------------
+
     void twoWorkers()
     {
         NetworkWorker a(port, backup), b(port, backup), third(port, backup);

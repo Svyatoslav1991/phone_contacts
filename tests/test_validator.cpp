@@ -26,6 +26,9 @@ private slots:
         c.phone = "+1-444-444-44-44";
         QVERIFY(ContactValidator::validate(c).isEmpty());
     }
+
+    //------------------------------------------------------------------------------
+
     void rejected_data()
     {
         QTest::addColumn<QString>("name");
@@ -42,6 +45,9 @@ private slots:
         QTest::newRow("non-ascii") << QString("X") << QString("+8-𝟙44-444-44-44") << 8;
         QTest::newRow("prefix") << QString("X") << phone << 1;
     }
+
+    //------------------------------------------------------------------------------
+
     void rejected()
     {
         QFETCH(QString, name);

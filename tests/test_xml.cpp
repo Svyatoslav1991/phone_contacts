@@ -56,6 +56,8 @@ private slots:
         QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
     }
 
+    //------------------------------------------------------------------------------
+
     void xmlEmpty()
     {
         QTemporaryDir dir;
@@ -73,6 +75,8 @@ private slots:
             xml.readNext();
         QVERIFY(!xml.hasError());
     }
+
+    //------------------------------------------------------------------------------
 
     void xmlFailure()
     {
@@ -96,6 +100,8 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         QVERIFY(file.readAll().contains("<name>"));
     }
+
+    //------------------------------------------------------------------------------
 
     void xmlDialog()
     {
@@ -130,6 +136,9 @@ private slots:
         QCOMPARE(saved.first().at(1).toInt(), 1);
         QVERIFY(QFile::exists(path));
     }
+
+    //------------------------------------------------------------------------------
+
     void invalidXml()
     {
         QTemporaryDir dir;

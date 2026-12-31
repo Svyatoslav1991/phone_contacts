@@ -32,6 +32,9 @@ private slots:
         proxy.setFilterFixedString("анЯ");
         QCOMPARE(proxy.sourceRow(0), 0);
     }
+
+    //------------------------------------------------------------------------------
+
     void modelContract()
     {
         ContactsTableModel model;

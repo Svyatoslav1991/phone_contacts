@@ -18,6 +18,9 @@ private slots:
         c.name += 'X';
         QVERIFY(Protocol::frame({Packet::Upsert, c}).isEmpty());
     }
+
+    //------------------------------------------------------------------------------
+
     void roundTrip()
     {
         const auto c = version("Анна <&>", 9007199254740991LL);
@@ -41,6 +44,9 @@ private slots:
             }
         }
     }
+
+    //------------------------------------------------------------------------------
+
     void malformed_data()
     {
         QTest::addColumn<QByteArray>("body");
@@ -60,6 +66,9 @@ private slots:
         QTest::newRow("country") << QByteArray(base).replace("\"country\":8", "\"country\":1");
         QTest::newRow("missing") << QByteArray(base).replace("Person", "person");
     }
+
+    //------------------------------------------------------------------------------
+
     void malformed()
     {
         QFETCH(QByteArray, body);

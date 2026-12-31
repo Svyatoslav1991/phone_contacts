@@ -41,11 +41,10 @@ QByteArray Protocol::frame(const Packet& p)
         else
         {
             obj["type"] = "upsert";
-            obj["Person"] = QJsonObject{
-                {"name", c.name}, {"phone", c.phone},
-                {"country", static_cast<int>(c.country)},
-                {"timestamp", c.timestamp}
-            };
+            obj["Person"] = QJsonObject{{"name", c.name},
+                                        {"phone", c.phone},
+                                        {"country", static_cast<int>(c.country)},
+                                        {"timestamp", c.timestamp}};
         }
     }
 
@@ -57,6 +56,8 @@ QByteArray Protocol::frame(const Packet& p)
     qToBigEndian<quint32>(static_cast<quint32>(body.size()), header.data());
     return header + body;
 }
+
+//------------------------------------------------------------------------------
 
 std::optional<Packet> Protocol::decode(const QByteArray& body)
 {
@@ -70,8 +71,7 @@ std::optional<Packet> Protocol::decode(const QByteArray& body)
     if (type == "hello" && obj.value("app").toString() == "phone_contacts")
         return Packet{};
     if (type == "ping")
-        return Packet{obj.value("sync").toInt() == 1
-                          ? Packet::SyncOffer : Packet::Ping, {}};
+        return Packet{obj.value("sync").toInt() == 1 ? Packet::SyncOffer : Packet::Ping, {}};
     if (type == "sync_begin")
         return Packet{Packet::SyncBegin, {}};
     if (type == "sync_end")

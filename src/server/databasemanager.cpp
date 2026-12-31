@@ -5,11 +5,11 @@
 #include <QUuid>
 
 DatabaseManager::DatabaseManager()
-    : m_database(QSqlDatabase::addDatabase(
-          QStringLiteral("QSQLITE"),
-          QUuid::createUuid().toString()))
+    : m_database(QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QUuid::createUuid().toString()))
 {
 }
+
+//------------------------------------------------------------------------------
 
 DatabaseManager::~DatabaseManager()
 {
@@ -20,6 +20,8 @@ DatabaseManager::~DatabaseManager()
 
     QSqlDatabase::removeDatabase(name);
 }
+
+//------------------------------------------------------------------------------
 
 QString DatabaseManager::open(const QString& path)
 {
@@ -36,12 +38,11 @@ QString DatabaseManager::open(const QString& path)
 
     QSqlQuery query(m_database);
 
-    if (!query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS contacts ("
-            "name TEXT PRIMARY KEY NOT NULL, "
-            "phone TEXT NOT NULL, "
-            "country INTEGER NOT NULL, "
-            "timestamp INTEGER NOT NULL)")))
+    if (!query.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS contacts ("
+                                   "name TEXT PRIMARY KEY NOT NULL, "
+                                   "phone TEXT NOT NULL, "
+                                   "country INTEGER NOT NULL, "
+                                   "timestamp INTEGER NOT NULL)")))
     {
         return query.lastError().text();
     }

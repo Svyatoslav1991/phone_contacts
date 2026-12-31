@@ -4,13 +4,13 @@
 
 const QVector<CountryRule>& ContactValidator::countries()
 {
-    static const QVector<CountryRule> rules{
-        {Country::Russia,  QStringLiteral("Россия"),  {"+8", "+7"}},
-        {Country::USA,     QStringLiteral("США"),     {"+1"}},
-        {Country::Ukraine, QStringLiteral("Украина"), {"+38"}}
-    };
+    static const QVector<CountryRule> rules{{Country::Russia, QStringLiteral("Россия"), {"+8", "+7"}},
+                                            {Country::USA, QStringLiteral("США"), {"+1"}},
+                                            {Country::Ukraine, QStringLiteral("Украина"), {"+38"}}};
     return rules;
 }
+
+//------------------------------------------------------------------------------
 
 const CountryRule* ContactValidator::rule(Country country)
 {
@@ -21,6 +21,8 @@ const CountryRule* ContactValidator::rule(Country country)
     }
     return nullptr;
 }
+
+//------------------------------------------------------------------------------
 
 QString ContactValidator::validateStored(const Contact& contact)
 {
@@ -35,6 +37,8 @@ QString ContactValidator::validateStored(const Contact& contact)
         return QStringLiteral("Заполните номер полностью по маске");
     return {};
 }
+
+//------------------------------------------------------------------------------
 
 QString ContactValidator::validate(const Contact& contact)
 {

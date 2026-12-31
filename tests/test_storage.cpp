@@ -23,12 +23,18 @@ private slots:
         }
         QVERIFY(!QSqlDatabase::contains(key));
     }
+
+    //------------------------------------------------------------------------------
+
     void migration_data()
     {
         QTest::addColumn<QString>("stamp");
         for (auto x : {"-1", "1.5", "9007199254740992", "'bad'"})
             QTest::newRow(x) << QString(x);
     }
+
+    //------------------------------------------------------------------------------
+
     void migration()
     {
         QFETCH(QString, stamp);
@@ -44,6 +50,9 @@ private slots:
         QVERIFY(repo.loadAll(rows).isEmpty());
         QCOMPARE(int(rows.size()), 1);
     }
+
+    //------------------------------------------------------------------------------
+
     void inconsistentReload()
     {
         DatabaseManager db;
@@ -65,6 +74,9 @@ private slots:
         QVERIFY(q.exec("DELETE FROM contacts"));
         QVERIFY(!repo.loadAll(rows).isEmpty());
     }
+
+    //------------------------------------------------------------------------------
+
     void rollback_data()
     {
         QTest::addColumn<QString>("table");
@@ -73,6 +85,9 @@ private slots:
         for (auto op : {"UPDATE", "INSERT", "DELETE"})
             QTest::newRow(op) << QString("contacts") << QString(op);
     }
+
+    //------------------------------------------------------------------------------
+
     void rollback()
     {
         QFETCH(QString, table);
@@ -103,6 +118,9 @@ private slots:
         QVERIFY(repo.loadAll(rows).isEmpty());
         QCOMPARE(rows.isEmpty(), c.deleted);
     }
+
+    //------------------------------------------------------------------------------
+
     void conflicts()
     {
         DatabaseManager db;

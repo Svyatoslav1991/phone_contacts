@@ -1,0 +1,11 @@
+BasedOnStyle: Microsoft
+IndentWidth: 4
+ColumnLimit: 104
+PointerAlignment: Left
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortIfStatementsOnASingleLine: Never
+NamespaceIndentation: None
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+StatementMacros: [Q_OBJECT, Q_PROPERTY, Q_DECLARE_METATYPE, Q_DISABLE_COPY, Q_SIGNAL, Q_SLOT]

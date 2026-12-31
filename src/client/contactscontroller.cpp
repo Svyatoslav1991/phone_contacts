@@ -7,35 +7,35 @@
 #include <QDateTime>
 #include <utility>
 
-ContactsController::ContactsController(
-    ContactsTableModel& model,
-    ContactRepository& repository,
-    QObject* parent)
-    : QObject(parent)
-    , m_model(model)
-    , m_repository(repository)
+ContactsController::ContactsController(ContactsTableModel& model, ContactRepository& repository,
+                                       QObject* parent)
+    : QObject(parent), m_model(model), m_repository(repository)
 {
     checkStoredContacts();
 }
+
+//------------------------------------------------------------------------------
 
 QVariantList ContactsController::countries() const
 {
     QVariantList result;
     for (const auto& rule : ContactValidator::countries())
     {
-        result.append(QVariantMap{
-            {"name", rule.label},
-            {"code", static_cast<int>(rule.country)},
-            {"prefixes", rule.prefixes}
-        });
+        result.append(QVariantMap{{"name", rule.label},
+                                  {"code", static_cast<int>(rule.country)},
+                                  {"prefixes", rule.prefixes}});
     }
     return result;
 }
+
+//------------------------------------------------------------------------------
 
 int ContactsController::maxNameLength() const
 {
     return ContactValidator::MaxNameLength;
 }
+
+//------------------------------------------------------------------------------
 
 void ContactsController::checkStoredContacts()
 {
@@ -57,6 +57,8 @@ void ContactsController::checkStoredContacts()
     }
 }
 
+//------------------------------------------------------------------------------
+
 int ContactsController::repairRow() const
 {
     if (!m_repairId.isEmpty())
@@ -71,6 +73,8 @@ int ContactsController::repairRow() const
     return -1;
 }
 
+//------------------------------------------------------------------------------
+
 QVariantMap ContactsController::getContact(int row) const
 {
     const auto c = m_model.contactAt(row);
@@ -78,30 +82,20 @@ QVariantMap ContactsController::getContact(int row) const
     if (!c)
         return {};
 
-    return {
-        {"name", c->name},
-        {"phone", c->phone},
-        {"country", static_cast<int>(c->country)}
-    };
+    return {{"name", c->name}, {"phone", c->phone}, {"country", static_cast<int>(c->country)}};
 }
 
-QString ContactsController::addContact(
-    const QString& name,
-    const QString& phone,
-    int country)
+//------------------------------------------------------------------------------
+
+QString ContactsController::addContact(const QString& name, const QString& phone, int country)
 {
-    return updateContact(
-        {},
-        name,
-        phone,
-        country);
+    return updateContact({}, name, phone, country);
 }
 
-QString ContactsController::updateContact(
-    const QString& oldName,
-    const QString& name,
-    const QString& phone,
-    int country)
+//------------------------------------------------------------------------------
+
+QString ContactsController::updateContact(const QString& oldName, const QString& name,
+                                          const QString& phone, int country)
 {
     Contact c;
     c.name = name.trimmed();
@@ -123,6 +117,8 @@ QString ContactsController::updateContact(
     return apply({Packet::Upsert, c}, Origin::Local);
 }
 
+//------------------------------------------------------------------------------
+
 QString ContactsController::removeContact(int row)
 {
     const auto c = m_model.contactAt(row);
@@ -131,6 +127,8 @@ QString ContactsController::removeContact(int row)
 
     return apply({Packet::Remove, *c}, Origin::Local);
 }
+
+//------------------------------------------------------------------------------
 
 void ContactsController::applyRemote(quint64 session, const Packet& packet)
 {
@@ -142,10 +140,14 @@ void ContactsController::applyRemote(quint64 session, const Packet& packet)
     }
 }
 
+//------------------------------------------------------------------------------
+
 void ContactsController::prepareSnapshot(quint64 session)
 {
     emit snapshotReady(session, m_repository.snapshot());
 }
+
+//------------------------------------------------------------------------------
 
 void ContactsController::applySnapshot(quint64 session, const ContactBatch& batch)
 {
@@ -166,8 +168,7 @@ void ContactsController::applySnapshot(quint64 session, const ContactBatch& batc
         {
             const auto it = after.constFind(old.name);
             if (it == after.cend() || it->id != old.id || it->writer != old.writer ||
-                it->timestamp != old.timestamp || it->phone != old.phone ||
-                it->country != old.country)
+                it->timestamp != old.timestamp || it->phone != old.phone || it->country != old.country)
                 changed.append(old.name);
         }
 
@@ -185,6 +186,8 @@ void ContactsController::applySnapshot(quint64 session, const ContactBatch& batc
 
     emit snapshotSaved(session);
 }
+
+//------------------------------------------------------------------------------
 
 QString ContactsController::apply(Packet packet, Origin origin)
 {

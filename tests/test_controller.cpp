@@ -38,6 +38,8 @@ private slots:
         QVERIFY(!query.next());
     }
 
+    //------------------------------------------------------------------------------
+
     void collisionAtNameLimit()
     {
         DatabaseManager db;
@@ -60,6 +62,9 @@ private slots:
         for (const auto& c : versions)
             QVERIFY(ContactValidator::validate(c).isEmpty());
     }
+
+    //------------------------------------------------------------------------------
+
     void crudAndSignals()
     {
         qRegisterMetaType<Packet>("Packet");
@@ -121,6 +126,9 @@ private slots:
         QCOMPARE(int(repo.snapshot().size()), 2);
         QVERIFY(model.contactAt(0)->id != c.id);
     }
+
+    //------------------------------------------------------------------------------
+
     void snapshotWithTombstone()
     {
         DatabaseManager db;

@@ -15,6 +15,7 @@ namespace
 {
 // XML 1.0 разрешает из управляющих символов только TAB, LF и CR.
 // Проверяем также пары UTF-16 одинаково в Qt 5 и Qt 6.
+/// @brief Проверяет допустимость XML 1.0 до записи, включая целостность суррогатных пар.
 bool validXmlText(const QString& text)
 {
     bool needLow = false;
@@ -37,11 +38,12 @@ bool validXmlText(const QString& text)
     }
     return !needLow;
 }
-}
+} // namespace
+
+//------------------------------------------------------------------------------
 
 ContactsXmlExporter::ContactsXmlExporter(const ContactsProxyModel& model, QObject* parent)
-    : QObject(parent)
-    , m_model(model)
+    : QObject(parent), m_model(model)
 {
     connect(&m_watcher, &QFutureWatcher<QString>::finished, this, [this] {
         const QString error = m_watcher.result();
@@ -53,10 +55,14 @@ ContactsXmlExporter::ContactsXmlExporter(const ContactsProxyModel& model, QObjec
     });
 }
 
+//------------------------------------------------------------------------------
+
 ContactsXmlExporter::~ContactsXmlExporter()
 {
     m_watcher.waitForFinished();
 }
+
+//------------------------------------------------------------------------------
 
 void ContactsXmlExporter::setBusy(bool value)
 {
@@ -65,6 +71,8 @@ void ContactsXmlExporter::setBusy(bool value)
     m_busy = value;
     emit busyChanged();
 }
+
+//------------------------------------------------------------------------------
 
 ContactsXmlExporter::Rows ContactsXmlExporter::snapshot() const
 {
@@ -77,11 +85,13 @@ ContactsXmlExporter::Rows ContactsXmlExporter::snapshot() const
         const auto value = [this, i](int column) {
             return m_model.index(i, column).data(Qt::DisplayRole);
         };
-        rows.append(Row{value(0).toInt(), value(1).toString(),
-                        value(2).toString(), value(3).toString()});
+        rows.append(
+            Row{value(0).toInt(), value(1).toString(), value(2).toString(), value(3).toString()});
     }
     return rows;
 }
+
+//------------------------------------------------------------------------------
 
 void ContactsXmlExporter::chooseFile(QWindow* owner)
 {
@@ -129,6 +139,8 @@ void ContactsXmlExporter::chooseFile(QWindow* owner)
     }));
 }
 
+//------------------------------------------------------------------------------
+
 QString ContactsXmlExporter::writeFile(const QString& path, const Rows& rows)
 {
     const QFileInfo target(path);
@@ -154,7 +166,8 @@ QString ContactsXmlExporter::writeFile(const QString& path, const Rows& rows)
         {
             file.cancelWriting();
             return tr("В строке №%1 есть недопустимые для XML символы. "
-                      "Исправьте запись и повторите экспорт.").arg(row.number);
+                      "Исправьте запись и повторите экспорт.")
+                .arg(row.number);
         }
         xml.writeStartElement("contact");
         xml.writeAttribute("number", QString::number(row.number));
