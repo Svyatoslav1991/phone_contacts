@@ -50,17 +50,27 @@ jobs:
         if: matrix.id == 'linux-qt6'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build doxygen qt6-base-dev qt6-declarative-dev \
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev \
             libqt6sql6-sqlite qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window \
             qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates \
             qml6-module-qtqml-workerscript qml6-module-qtqml-models
           python -m pip install gcovr==8.4
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o doxygen.tar.gz https://github.com/doxygen/doxygen/releases/download/Release_1_13_2/doxygen-1.13.2.linux.bin.tar.gz
+          echo 'f2c0a349403bc5b5ade3f501301e32b49ea31b3182666954bc398452fbc0dd1c  doxygen.tar.gz' | sha256sum -c -
+          tar -xzf doxygen.tar.gz doxygen-1.13.2/bin/doxygen
+          echo "$RUNNER_TEMP/doxygen-1.13.2/bin" >> "$GITHUB_PATH"
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Set up Visual Studio 2022 x64
         if: runner.os == 'Windows'
-        with:
-          arch: x64
-          vsversion: '2022'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -version '[17,18)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC 2022 x64 not found' }
+          cmd.exe /d /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(INCLUDE|LIB|LIBPATH|PATH|VCToolsRedistDir|WindowsSdkDir|VCToolsInstallDir)=' } |
+            Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+          if ($LASTEXITCODE) { throw 'vcvars64.bat failed' }
       - uses: jurplel/install-qt-action@v4
         if: runner.os == 'Windows'
         with:
@@ -73,7 +83,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.config }}
           -DPHONE_CONTACTS_BUILD_TESTS=ON
           -DPHONE_CONTACTS_COVERAGE=${{ matrix.id == 'linux-qt6' && 'ON' || 'OFF' }}
-          ${{ matrix.id == 'linux-qt5' && '-DCMAKE_DISABLE_FIND_PACKAGE_Qt6=ON' || '' }}
+          ${{ matrix.id == 'linux-qt5' && '-DQT_DIR=/usr/lib/x86_64-linux-gnu/cmake/Qt5' || '' }}
       - name: Compile
         run: cmake --build build --parallel 3
       - name: Qt Test, Python and smoke test
