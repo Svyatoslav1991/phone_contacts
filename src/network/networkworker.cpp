@@ -9,8 +9,6 @@
 
 namespace
 {
-constexpr quint16 PortA = 45454;
-constexpr quint16 PortB = 45455;
 
 constexpr int RetryMs = 2000;
 constexpr int PingMs = 2000;
@@ -20,6 +18,11 @@ constexpr int SyncMs = 30000;
 constexpr int MaxRecords = 100000;
 constexpr quint64 MaxSnapshotBytes = 64 * 1024 * 1024;
 constexpr qint64 WriteWindow = 128 * 1024;
+}
+
+NetworkWorker::NetworkWorker(quint16 primaryPort,quint16 secondaryPort)
+    : m_primaryPort(primaryPort), m_secondaryPort(secondaryPort)
+{
 }
 
 void NetworkWorker::start()
@@ -113,13 +116,13 @@ void NetworkWorker::tryConnect()
     if (!m_server->isListening())
     {
         if (!m_server->listen(
-                QHostAddress::LocalHost, PortA) &&
+                QHostAddress::LocalHost, m_primaryPort) &&
             !m_server->listen(
-                QHostAddress::LocalHost, PortB))
+                QHostAddress::LocalHost, m_secondaryPort))
         {
             emit statusChanged(
                 false,
-                "Порты 45454 и 45455 недоступны",
+                QStringLiteral("Порты %1 и %2 недоступны").arg(m_primaryPort).arg(m_secondaryPort),
                 m_server->errorString());
 
             m_retry->start(RetryMs);
@@ -130,7 +133,7 @@ void NetworkWorker::tryConnect()
         qInfo() << "TCP listening on"
                 << m_server->serverPort();
 
-        if (m_server->serverPort() == PortA)
+        if (m_server->serverPort() == m_primaryPort)
         {
             emit statusChanged(
                 false,
@@ -146,13 +149,13 @@ void NetworkWorker::tryConnect()
             {});
     }
 
-    if (m_server->serverPort() == PortB)
+    if (m_server->serverPort() == m_secondaryPort)
     {
         attach(new QTcpSocket(this));
 
         m_socket->connectToHost(
             QHostAddress::LocalHost,
-            PortA);
+            m_primaryPort);
     }
 }
 
@@ -427,7 +430,7 @@ void NetworkWorker::closePeer(
 
     m_socket = nullptr;
 
-    if (m_server->serverPort() == PortB)
+    if (m_server->serverPort() == m_secondaryPort)
     {
         emit statusChanged(
             false,

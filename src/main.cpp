@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <utility>
 #include <QThread>
+#include <QTimer>
 
 #include "network/networkworker.h"
 #include "client/contactstablemodel.h"
@@ -33,7 +34,8 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationVersion(
         QStringLiteral("0.1.0"));
 
-    const QString dbPath =
+    const bool smoke = app.arguments().contains(QStringLiteral("--smoke-test"));
+    const QString dbPath = smoke ? QStringLiteral(":memory:") :
         QDir(QCoreApplication::applicationDirPath())
             .filePath(QStringLiteral("contacts.sqlite"));
 
@@ -164,7 +166,10 @@ int main(int argc, char* argv[])
 
     QObject::connect(&contactsController, &ContactsController::repairChanged,
                      &app, startNetwork);
-    startNetwork();
+    if (smoke)
+        QTimer::singleShot(0, &app, &QCoreApplication::quit);
+    else
+        startNetwork();
 
     const int result = app.exec();
 

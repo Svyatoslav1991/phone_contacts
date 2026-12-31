@@ -13,6 +13,7 @@ class NetworkWorker : public QObject
     Q_OBJECT
 
 public:
+    explicit NetworkWorker(quint16 primaryPort=45454,quint16 secondaryPort=45455);
     void start();
 
     void send(const Packet& packet);
@@ -43,6 +44,8 @@ private:
 
     void closePeer(const QString& reason);
 
+    const quint16 m_primaryPort;
+    const quint16 m_secondaryPort;
     QTcpServer* m_server = nullptr;
 
     QTcpSocket* m_socket = nullptr;
