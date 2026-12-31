@@ -3,6 +3,7 @@
 #include "client/contactsxmlexporter.h"
 #include "fixtures.h"
 #include <QFileDialog>
+#include <QLineEdit>
 #include <QXmlStreamReader>
 
 #include <QtTest>
@@ -125,6 +126,8 @@ private slots:
         QSignalSpy saved(&exporter, &ContactsXmlExporter::saved);
         QSignalSpy failed(&exporter, &ContactsXmlExporter::failed);
         const QString path = dir.filePath("result.xml");
+        QString selected;
+        bool accepted = false;
         QTimer select;
         connect(&select, &QTimer::timeout, this, [&] {
             auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
@@ -133,20 +136,33 @@ private slots:
             select.stop();
             // Повторный вызов во время модального диалога не открывает ещё одно окно.
             exporter.chooseFile(nullptr);
-            dialog->setDirectory(dir.path());
-            dialog->selectFile("result");
-            if (QDir::fromNativeSeparators(dialog->selectedFiles().value(0)) == path)
+            // selectFile() может сохранить текст поля в фокусе у уже открытого диалога.
+            // Вводим полный путь и отдельно проверяем добавление расширения.
+            auto* edit = dialog->findChild<QLineEdit*>("fileNameEdit");
+            if (!edit)
+            {
+                dialog->reject();
+                return;
+            }
+            edit->setText(dir.filePath("result"));
+            selected = QDir::fromNativeSeparators(dialog->selectedFiles().value(0));
+            if (selected == path)
                 QMetaObject::invokeMethod(dialog, "accept");
-            else
+            accepted = dialog->result() == QDialog::Accepted;
+            if (!accepted)
                 dialog->reject();
         });
         select.start(20);
         exporter.chooseFile(nullptr);
+        QCOMPARE(selected, path);
+        QVERIFY(accepted);
         QTRY_VERIFY(!exporter.busy());
         QCOMPARE(failed.count(), invalid ? 1 : 0);
         QCOMPARE(saved.count(), invalid ? 0 : 1);
         if (!invalid)
             QCOMPARE(saved.first().at(1).toInt(), 1);
+        else
+            QVERIFY(failed.first().first().toString().contains("XML"));
         QCOMPARE(QFile::exists(path), !invalid);
     }
 
