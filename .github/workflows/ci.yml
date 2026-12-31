@@ -1,0 +1,148 @@
+name: Build and test
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux Qt 5.15
+            os: ubuntu-24.04
+            id: linux-qt5
+            config: Release
+          - name: Linux Qt 6 + coverage
+            os: ubuntu-24.04
+            id: linux-qt6
+            config: Debug
+          - name: Windows Qt 6.8.3 MSVC 2022 x64
+            os: windows-2022
+            id: windows-qt6
+            config: Release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Qt 5
+        if: matrix.id == 'linux-qt5'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qtbase5-dev qtdeclarative5-dev qtquickcontrols2-5-dev \
+            libqt5sql5-sqlite qml-module-qtquick2 qml-module-qtquick-window2 \
+            qml-module-qtquick-controls2 qml-module-qtquick-layouts qml-module-qtquick-templates2
+
+      - name: Install Qt 6 and analysis tools
+        if: matrix.id == 'linux-qt6'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-declarative-dev \
+            libqt6sql6-sqlite qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-window \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+            qml6-module-qtqml-workerscript qml6-module-qtqml-models
+          python -m pip install gcovr==8.4
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o doxygen.tar.gz https://github.com/doxygen/doxygen/releases/download/Release_1_13_2/doxygen-1.13.2.linux.bin.tar.gz
+          echo 'f2c0a349403bc5b5ade3f501301e32b49ea31b3182666954bc398452fbc0dd1c  doxygen.tar.gz' | sha256sum -c -
+          tar -xzf doxygen.tar.gz doxygen-1.13.2/bin/doxygen
+          echo "$RUNNER_TEMP/doxygen-1.13.2/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Visual Studio 2022 x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -version '[17,18)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC 2022 x64 not found' }
+          cmd.exe /d /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(INCLUDE|LIB|LIBPATH|PATH|VCToolsRedistDir|WindowsSdkDir|VCToolsInstallDir)=' } |
+            Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+          if ($LASTEXITCODE) { throw 'vcvars64.bat failed' }
+      - uses: jurplel/install-qt-action@v4
+        if: runner.os == 'Windows'
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+          -DPHONE_CONTACTS_BUILD_TESTS=ON
+          -DPHONE_CONTACTS_COVERAGE=${{ matrix.id == 'linux-qt6' && 'ON' || 'OFF' }}
+          ${{ matrix.id == 'linux-qt5' && '-DQT_DIR=/usr/lib/x86_64-linux-gnu/cmake/Qt5' || '' }}
+      - name: Compile
+        run: cmake --build build --parallel 3
+      - name: Qt Test, Python and smoke test
+        run: ctest --test-dir build --output-on-failure --output-junit results.xml
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-${{ matrix.id }}
+          path: |
+            build/results.xml
+            build/tests/*.txt
+            build/Testing/Temporary/LastTest.log
+
+      - name: Coverage
+        if: matrix.id == 'linux-qt6'
+        run: |
+          mkdir -p build/coverage
+          gcovr -r . --filter 'src/' --print-summary --html-details build/coverage/index.html \
+            --cobertura build/coverage/coverage.xml --txt build/coverage/coverage.txt \
+            --fail-under-line 85 --fail-under-branch 40 build
+          cat build/coverage/coverage.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.id == 'linux-qt6'
+        with:
+          name: coverage
+          path: build/coverage
+      - name: Doxygen
+        if: matrix.id == 'linux-qt6'
+        run: cmake --build build --target docs
+      - uses: actions/upload-artifact@v7
+        if: matrix.id == 'linux-qt6'
+        with:
+          name: doxygen-html
+          path: build/docs/html
+          if-no-files-found: error
+
+      - name: Deploy and verify Windows ZIP
+        if: runner.os == 'Windows'
+        run: ./scripts/package-windows.ps1 -BuildDir build
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: windows-release
+          path: build/phone_contacts-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: windows-release
+      - name: Publish tagged build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" phone_contacts-windows-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
