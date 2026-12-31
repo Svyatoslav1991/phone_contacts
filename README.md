@@ -1,10 +1,10 @@
 # Phone Contacts
 
-[![Сборка и тесты](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml/badge.svg?branch=feat%2Fproject-bootstrap)](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml?query=branch%3Afeat%2Fproject-bootstrap)
+[![Сборка и тесты](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml?query=branch%3Amain)
 [![Qt 5.15.2+ и 6](https://img.shields.io/badge/Qt-5.15.2%2B%20%7C%206-26734d)](https://www.qt.io/)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-235a98)](CMakeLists.txt)
 
-Настольная телефонная книга для двух экземпляров на одном компьютере. Каждая копия хранит контакты в собственной SQLite и может работать автономно. При встрече копии обмениваются изменениями по TCP, включая удаления и правки, сделанные без связи.
+Настольная телефонная книга для двух экземпляров на одном компьютере. Каждая копия хранит контакты в собственной SQLite и может работать автономно. При восстановлении TCP-соединения копии обмениваются изменениями, включая удаления и правки, сделанные без связи.
 
 [Запуск](#быстрый-запуск) · [Сборка](#сборка) · [Архитектура](#архитектура) · [Протокол](#протокол) · [Тесты](#тесты) · [Ограничения](#ограничения)
 
@@ -14,7 +14,7 @@
 
 ## Быстрый запуск
 
-1. Откройте [GitHub Actions](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml), выберите успешно завершённый запуск и скачайте артефакт `windows-release`. Для скачивания артефактов может потребоваться вход в GitHub.
+1. Откройте [GitHub Actions](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml?query=branch%3Amain), выберите успешно завершённый запуск и скачайте артефакт `windows-release`. Для скачивания артефактов может потребоваться вход в GitHub.
 2. Извлеките вложенный `phone_contacts-windows-x64.zip` целиком в **два разных каталога** с правом записи, например `C:\Contacts\A` и `C:\Contacts\B`. Сохраните структуру каталогов DLL, плагинов и QML.
 3. Запустите `phone_contacts.exe` из каждой папки. Первая копия ожидает вторую. Дождитесь надписи «Подключено · синхронизация завершена» в обеих строках состояния.
 
@@ -69,7 +69,8 @@ sudo apt-get install -y build-essential cmake ninja-build python3 python3-venv q
 Для Qt 5 установите другой набор пакетов
 
 ```bash
-sudo apt-get install -y build-essential cmake ninja-build python3 qtbase5-dev qtdeclarative5-dev \
+sudo apt-get update
+sudo apt-get install -y build-essential cmake ninja-build python3 python3-venv qtbase5-dev qtdeclarative5-dev \
   qtquickcontrols2-5-dev libqt5sql5-sqlite qml-module-qtquick2 qml-module-qtquick-window2 \
   qml-module-qtquick-controls2 qml-module-qtquick-layouts qml-module-qtquick-templates2
 ```
@@ -247,7 +248,7 @@ python3 -B tests/test_reconnect.py build/linux/phone_contacts
 
 Замеры на Windows с Qt 6.8.3, MinGW GCC 13.1, Debug, gcov и gcovr 8.4. Учитывается весь инструментированный C++ в `src/`, включая `main.cpp` и сетевой код. Тесты, сгенерированный код Qt и зависимости не входят в метрику. QML и Python проверяются функционально.
 
-| Метрика | Исходный код `3ba4f33` | После расширения тестов `df7d1a3` |
+| Метрика | Исходный код `3ba4f33` | После расширения тестов `e93fd0d` |
 |---|---:|---:|
 | Строки | 643 / 1119 · 57,5% | 1006 / 1068 · 94,2% |
 | Ветви | 735 / 2206 · 33,3% | 1332 / 2344 · 56,8% |
@@ -279,7 +280,7 @@ cmake --build build/doc --target docs
 
 Откройте `build/doc/docs/html/index.html`. Комментарии документируют владение объектами, потоки, сигналы, свойства QML и контракты сохранения. Правила форматирования C++ заданы в [.clang-format](.clang-format).
 
-[GitHub Actions](.github/workflows/ci.yml) выполняет CTest при push и pull request. Матрица включает Ubuntu 24.04 с Qt 5.15 и Qt 6, а также Windows Server 2022 с Qt 6.8.3 и MSVC 2022 x64. Для Linux Qt 6 установлены нижние пороги 85% строк и 40% ветвей. Они служат для обнаружения регрессий. Фактические значения доступны в отчёте каждого запуска.
+[GitHub Actions](https://github.com/Svyatoslav1991/phone_contacts/actions/workflows/ci.yml?query=branch%3Amain) выполняет CTest при push и pull request. Матрица включает Ubuntu 24.04 с Qt 5.15 и Qt 6, а также Windows Server 2022 с Qt 6.8.3 и MSVC 2022 x64. Для Linux Qt 6 установлены нижние пороги 85% строк и 40% ветвей. Они служат для обнаружения регрессий. Фактические значения доступны в отчёте каждого запуска.
 
 - `tests-linux-qt5`, `tests-linux-qt6`, `tests-windows-qt6` содержат JUnit и журналы тестов.
 - `coverage` включает HTML, текст и Cobertura XML. `doxygen-html` содержит справочник API.
