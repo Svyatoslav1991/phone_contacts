@@ -1,5 +1,5 @@
 #include <QCoreApplication>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QUrl>
@@ -16,6 +16,7 @@
 #include "server/databasemanager.h"
 #include "server/contactrepository.h"
 #include "client/connectionstatus.h"
+#include "client/contactsxmlexporter.h"
 
 int main(int argc, char* argv[])
 {
@@ -24,7 +25,7 @@ int main(int argc, char* argv[])
         Qt::AA_EnableHighDpiScaling);
 #endif
 
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
 
     QCoreApplication::setApplicationName(
         QStringLiteral("phone_contacts"));
@@ -66,6 +67,7 @@ int main(int argc, char* argv[])
     contactsProxyModel.setSourceModel(&contactsModel);
 
     ConnectionStatus connectionStatus;
+    ContactsXmlExporter xmlExporter(contactsProxyModel);
 
     QQmlApplicationEngine engine;
 
@@ -84,6 +86,10 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(
         QStringLiteral("contactsProxyModel"),
         &contactsProxyModel);
+
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("xmlExporter"),
+        &xmlExporter);
 
     const QUrl mainUrl(
         QStringLiteral("qrc:/qml/Main.qml"));

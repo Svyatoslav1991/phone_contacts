@@ -135,6 +135,39 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: xmlExporter
+        function onSaved(path, count) {
+            exportResult.showResult(qsTr("Экспорт завершён"),
+                                    qsTr("Записано строк — %1").arg(count) + "\n" + path)
+        }
+        function onFailed(message) {
+            exportResult.showResult(qsTr("Ошибка экспорта"), message)
+        }
+    }
+
+    Dialog {
+        id: exportResult
+        objectName: "exportResult"
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(root.width - 48, 480)
+        standardButtons: Dialog.Ok
+
+        Label {
+            id: resultText
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
+
+        function showResult(heading, message) {
+            title = heading
+            resultText.text = message
+            open()
+        }
+    }
+
     ContactDialog {
         id: contactDialog
         onSaved: tableView.selectedRow = -1
@@ -216,6 +249,15 @@ ApplicationWindow {
 
                 contactsProxyModel.setFilterFixedString(text)
             }
+        }
+
+        Button {
+            objectName: "exportButton"
+            enabled: !xmlExporter.busy
+            text: xmlExporter.busy ? qsTr("Запись…") : qsTr("Экспорт XML")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Сохранить все строки с учётом поиска")
+            onClicked: xmlExporter.chooseFile(root)
         }
     }
 

@@ -17,6 +17,8 @@ find_package(QT NAMES Qt6 Qt5 REQUIRED
     COMPONENTS
         Core
         Gui
+        Widgets
+        Concurrent
         Qml
         Quick
         QuickControls2
@@ -28,6 +30,8 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED
     COMPONENTS
         Core
         Gui
+        Widgets
+        Concurrent
         Qml
         Quick
         QuickControls2
@@ -59,11 +63,15 @@ set(PHONE_CONTACTS_SOURCES
     src/network/protocol.h
     src/network/protocol.cpp
     src/client/connectionstatus.h
+    src/client/contactsxmlexporter.h
+    src/client/contactsxmlexporter.cpp
 )
 
 set(PHONE_CONTACTS_LIBRARIES
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Gui
+    Qt${QT_VERSION_MAJOR}::Widgets
+    Qt${QT_VERSION_MAJOR}::Concurrent
     Qt${QT_VERSION_MAJOR}::Qml
     Qt${QT_VERSION_MAJOR}::Quick
     Qt${QT_VERSION_MAJOR}::QuickControls2
@@ -108,6 +116,6 @@ if(PHONE_CONTACTS_BUILD_TESTS)
     endif()
 
     add_test(NAME contacts COMMAND test_contacts)
-    set_tests_properties(contacts PROPERTIES ENVIRONMENT
+    set_tests_properties(contacts PROPERTIES TIMEOUT 60 ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Fusion")
 endif()
