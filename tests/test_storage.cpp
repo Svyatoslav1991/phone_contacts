@@ -121,6 +121,127 @@ private slots:
 
     //------------------------------------------------------------------------------
 
+    void damagedFile()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile file(dir.filePath("corrupt.sqlite"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        const QByteArray original(512, 'X');
+        QCOMPARE(file.write(original), qint64(original.size()));
+        file.close();
+        {
+            DatabaseManager db;
+            QVERIFY(!db.open(file.fileName()).isEmpty());
+        }
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+    }
+
+    //------------------------------------------------------------------------------
+
+    void migrationRefused()
+    {
+        DatabaseManager db;
+        QVERIFY(db.open(":memory:").isEmpty());
+        ContactRepository repo(db);
+        QVector<Contact> rows;
+        QSqlQuery q(db.database());
+        QVERIFY(q.exec("PRAGMA query_only=ON"));
+        QVERIFY(!repo.loadAll(rows).isEmpty());
+        QVERIFY(!db.database().tables().contains("contact_versions"));
+        QVERIFY(q.exec("PRAGMA query_only=OFF"));
+        QVERIFY(repo.loadAll(rows).isEmpty());
+    }
+
+    //------------------------------------------------------------------------------
+
+    void invalidBatchIsAtomic()
+    {
+        DatabaseManager db;
+        QVERIFY(db.open(":memory:").isEmpty());
+        ContactRepository repo(db);
+        QVector<Contact> rows;
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        auto bad = version("X");
+        bad.writer.clear();
+        bool accepted = true;
+        QVERIFY(!repo.mergeBatch({version("A"), bad}, accepted).isEmpty());
+        QVERIFY(!accepted);
+        QVERIFY(repo.snapshot().isEmpty());
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        QVERIFY(rows.isEmpty());
+    }
+
+    //------------------------------------------------------------------------------
+
+    void brokenSchema()
+    {
+        DatabaseManager db;
+        QVERIFY(db.open(":memory:").isEmpty());
+        QSqlQuery q(db.database());
+        ContactRepository repo(db);
+        QVector<Contact> rows;
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        QVERIFY(q.exec("DROP TABLE contact_versions"));
+        bool accepted = true;
+        QVERIFY(!repo.mergeBatch({version("X")}, accepted).isEmpty());
+        QVERIFY(!accepted);
+        QVERIFY(q.exec("CREATE TABLE contact_versions (id TEXT)"));
+        QVERIFY(!repo.loadAll(rows).isEmpty());
+        QVERIFY(q.exec("DROP TABLE contacts"));
+        QVERIFY(!repo.loadAll(rows).isEmpty());
+    }
+
+    //------------------------------------------------------------------------------
+
+    void lostRow()
+    {
+        DatabaseManager db;
+        QVERIFY(db.open(":memory:").isEmpty());
+        ContactRepository repo(db);
+        QVector<Contact> rows;
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        bool accepted = false;
+        auto c = version("X");
+        QVERIFY(repo.mergeBatch({c}, accepted).isEmpty());
+        QSqlQuery q(db.database());
+        QVERIFY(q.exec("DELETE FROM contacts"));
+        QVERIFY(!repo.loadAll(rows).isEmpty());
+        ++c.timestamp;
+        QVERIFY(!repo.mergeBatch({c}, accepted).isEmpty());
+        QVERIFY(!accepted);
+        QCOMPARE(repo.snapshot().first().timestamp, qint64(1));
+    }
+
+    //------------------------------------------------------------------------------
+
+    void failedCommit()
+    {
+        DatabaseManager db;
+        QVERIFY(db.open(":memory:").isEmpty());
+        QSqlQuery q(db.database());
+        QVERIFY(q.exec("PRAGMA foreign_keys=ON"));
+        ContactRepository repo(db);
+        QVector<Contact> rows;
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        // Ограничение отложено до COMMIT. Оба INSERT к этому моменту уже успешны.
+        QVERIFY(q.exec("CREATE TABLE refs(name TEXT REFERENCES contacts(name) "
+                       "DEFERRABLE INITIALLY DEFERRED)"));
+        QVERIFY(q.exec("CREATE TRIGGER invalidate AFTER INSERT ON contacts "
+                       "BEGIN INSERT INTO refs VALUES('missing'); END"));
+        bool accepted = false;
+        QVERIFY(!repo.mergeBatch({version("A")}, accepted).isEmpty());
+        QVERIFY(!accepted);
+        QVERIFY(repo.loadAll(rows).isEmpty());
+        QVERIFY(repo.snapshot().isEmpty());
+        QVERIFY(q.exec("DROP TRIGGER invalidate"));
+        QVERIFY(repo.mergeBatch({version("A")}, accepted).isEmpty());
+        QVERIFY(accepted);
+    }
+
+    //------------------------------------------------------------------------------
+
     void conflicts()
     {
         DatabaseManager db;

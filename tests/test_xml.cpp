@@ -103,12 +103,22 @@ private slots:
 
     //------------------------------------------------------------------------------
 
+    void xmlDialog_data()
+    {
+        QTest::addColumn<bool>("invalid");
+        QTest::newRow("success") << false;
+        QTest::newRow("background-error") << true;
+    }
+
+    //------------------------------------------------------------------------------
+
     void xmlDialog()
     {
+        QFETCH(bool, invalid);
         QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        ContactsTableModel model({person("Аня")});
+        ContactsTableModel model({person(invalid ? QString(1, QChar(1)) : QString("Аня"))});
         ContactsProxyModel proxy;
         proxy.setSourceModel(&model);
         ContactsXmlExporter exporter(proxy);
@@ -121,6 +131,8 @@ private slots:
             if (!dialog)
                 return;
             select.stop();
+            // Повторный вызов во время модального диалога не открывает ещё одно окно.
+            exporter.chooseFile(nullptr);
             dialog->setDirectory(dir.path());
             dialog->selectFile("result");
             if (QDir::fromNativeSeparators(dialog->selectedFiles().value(0)) == path)
@@ -131,10 +143,11 @@ private slots:
         select.start(20);
         exporter.chooseFile(nullptr);
         QTRY_VERIFY(!exporter.busy());
-        QCOMPARE(failed.count(), 0);
-        QCOMPARE(saved.count(), 1);
-        QCOMPARE(saved.first().at(1).toInt(), 1);
-        QVERIFY(QFile::exists(path));
+        QCOMPARE(failed.count(), invalid ? 1 : 0);
+        QCOMPARE(saved.count(), invalid ? 0 : 1);
+        if (!invalid)
+            QCOMPARE(saved.first().at(1).toInt(), 1);
+        QCOMPARE(QFile::exists(path), !invalid);
     }
 
     //------------------------------------------------------------------------------
