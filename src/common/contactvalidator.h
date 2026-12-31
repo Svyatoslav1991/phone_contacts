@@ -14,6 +14,7 @@ struct CountryRule
 class ContactValidator
 {
 public:
+    static constexpr qint64 MaxTimestamp=9007199254740991LL;
     static constexpr int MaxNameLength = 128;
 
     static const QVector<CountryRule>& countries();

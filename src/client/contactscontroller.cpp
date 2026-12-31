@@ -194,14 +194,6 @@ QString ContactsController::apply(Packet packet, Origin origin)
     const bool local = origin == Origin::Local;
     auto& c = packet.person;
     c.deleted = packet.kind == Packet::Remove;
-    // Локальную запись проверяет репозиторий после назначения ID.
-    if (!local && !c.deleted)
-    {
-        const auto error = ContactValidator::validate(c);
-        if (!error.isEmpty())
-            return error;
-    }
-
     if (local)
         c.timestamp = QDateTime::currentMSecsSinceEpoch();
 

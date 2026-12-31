@@ -60,6 +60,8 @@ QByteArray Protocol::frame(const Packet& p)
 
 std::optional<Packet> Protocol::decode(const QByteArray& body)
 {
+    if (body.isEmpty() || body.size() > MaxBody)
+        return {};
     const auto obj = QJsonDocument::fromJson(body).object();
     if (obj.value("v").toInt() != 2)
         return {};
@@ -91,7 +93,7 @@ std::optional<Packet> Protocol::decode(const QByteArray& body)
 
     const auto data = c.deleted ? obj : obj.value("Person").toObject();
     const double ms = data.value("timestamp").toDouble(-1);
-    if (ms < 0 || ms > 9007199254740991.0 || std::floor(ms) != ms)
+    if (ms < 0 || ms > ContactValidator::MaxTimestamp || std::floor(ms) != ms)
         return {};
 
     c.timestamp = static_cast<qint64>(ms);

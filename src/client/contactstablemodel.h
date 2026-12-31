@@ -47,5 +47,8 @@ public:
 private:
     void notifyNumbers(int first);
 
+    // До завершения структурного сигнала существующие ячейки хранят прежний номер.
+    int m_firstShifted = 0;
+    int m_numberOffset = 0;
     QVector<Contact> m_contacts;
 };

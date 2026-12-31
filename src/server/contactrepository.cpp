@@ -57,7 +57,7 @@ QString ContactRepository::loadLegacy(
     QSqlQuery query(m_database.database());
 
     if (!query.exec(QStringLiteral(
-            "SELECT name, phone, country, timestamp "
+            "SELECT name, phone, country, timestamp, typeof(timestamp), typeof(country) "
             "FROM contacts ORDER BY rowid")))
     {
         return query.lastError().text();
@@ -81,7 +81,9 @@ QString ContactRepository::loadLegacy(
         contact.timestamp =
             query.value(3).toLongLong(&timestampOk);
 
-        if (!timestampOk ||
+        if (!timestampOk || query.value(4).toString()!="integer" ||
+            query.value(5).toString()!="integer" || contact.timestamp<0 ||
+            contact.timestamp>ContactValidator::MaxTimestamp ||
             !ContactValidator::validateStored(contact).isEmpty())
         {
             return QStringLiteral(
@@ -243,7 +245,7 @@ QString ContactRepository::writeVersion(const Contact& c)
 
 QString ContactRepository::loadAll(QVector<Contact>& contacts)
 {
-    m_writer = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    qint64 clock=0;
     auto db = m_database.database();
     QVector<Contact> rows;
     const auto error = loadLegacy(rows);
@@ -274,7 +276,8 @@ QString ContactRepository::loadAll(QVector<Contact>& contacts)
     }
 
     QSqlQuery q(db);
-    if (!q.exec("SELECT id,writer,stamp,deleted,name,phone,country FROM contact_versions"))
+    if (!q.exec("SELECT id,writer,stamp,deleted,name,phone,country, "
+                "typeof(stamp),typeof(deleted),typeof(country) FROM contact_versions"))
         return q.lastError().text();
 
     Map versions;
@@ -289,31 +292,39 @@ QString ContactRepository::loadAll(QVector<Contact>& contacts)
         c.phone = q.value(5).toString();
         c.country = static_cast<Country>(q.value(6).toInt());
         if (QUuid(c.id).isNull() || QUuid(c.writer).isNull() ||
-            c.timestamp < 0 || c.timestamp > 9007199254740991LL ||
+            q.value(7).toString()!="integer" || q.value(8).toString()!="integer" ||
+            (q.value(3).toLongLong()!=0 && q.value(3).toLongLong()!=1) ||
+            (!c.deleted && q.value(9).toString()!="integer") ||
+            c.timestamp < 0 || c.timestamp > ContactValidator::MaxTimestamp ||
             (!c.deleted && !ContactValidator::validateStored(c).isEmpty()))
             return QStringLiteral("Некорректная версия контакта");
 
         versions.insert(c.id, c);
-        m_clock = qMax(m_clock, c.timestamp);
+        clock = qMax(clock, c.timestamp);
     }
     if (q.lastError().isValid())
         return q.lastError().text();
 
-    m_versions = versions;
-    m_visible = project(versions);
+    auto visible = project(versions);
     const QString mismatch = QStringLiteral("Таблицы contacts и contact_versions расходятся");
-    if (rows.size() != m_visible.size())
+    if (rows.size() != visible.size())
         return mismatch;
 
     for (auto& row : rows)
     {
-        const auto c = m_visible.value(row.name);
+        const auto c = visible.value(row.name);
         if (c.id.isEmpty() || c.phone != row.phone || c.country != row.country ||
             c.timestamp != row.timestamp)
             return mismatch;
         row = c;
     }
 
+    // Публикуем новое состояние только после сверки обеих таблиц.
+    m_versions.swap(versions);
+    m_visible.swap(visible);
+    m_clock = clock;
+    if (m_writer.isEmpty())
+        m_writer = QUuid::createUuid().toString(QUuid::WithoutBraces);
     contacts.swap(rows);
     return {};
 }
@@ -327,7 +338,7 @@ QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
             c.id = nextId(m_versions, c.name);
         c.writer = m_writer;
         c.timestamp = qMax(c.timestamp, m_clock + 1);
-        if (c.timestamp > 9007199254740991LL)
+        if (c.timestamp > ContactValidator::MaxTimestamp)
             return QStringLiteral("Превышен диапазон timestamp");
     }
     if (c.deleted)
@@ -353,9 +364,6 @@ QString ContactRepository::merge(Contact& c, bool local, bool& accepted)
                     c.name = original->name;
             }
 
-            const auto error = ContactValidator::validate(c);
-            if (!error.isEmpty())
-                return error;
         }
         if (Protocol::frame({c.deleted ? Packet::Remove : Packet::Upsert, c}).isEmpty())
             return QStringLiteral("Запись превышает размер сетевого пакета");
@@ -383,6 +391,15 @@ QString ContactRepository::mergeBatch(
 
     for (const auto& c : incoming)
     {
+        if (QUuid(c.id).isNull() || QUuid(c.writer).isNull() ||
+            c.timestamp<0 || c.timestamp>ContactValidator::MaxTimestamp)
+            return QStringLiteral("Некорректная версия контакта");
+        if (!c.deleted)
+        {
+            const auto issue=ContactValidator::validate(c);
+            if (!issue.isEmpty())
+                return issue;
+        }
         const auto it = versions.constFind(c.id);
         if (it != versions.cend() && !newer(c, it.value()))
             continue;

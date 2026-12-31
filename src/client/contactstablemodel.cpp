@@ -61,7 +61,7 @@ QVariant ContactsTableModel::data(
     switch (index.column())
     {
     case 0:
-        return index.row() + 1;
+        return index.row() + 1 + (index.row() >= m_firstShifted ? m_numberOffset : 0);
 
     case 1:
         if (const auto* rule = ContactValidator::rule(contact.country))
@@ -126,7 +126,10 @@ void ContactsTableModel::addContact(const Contact& contact)
 
     m_contacts.insert(row, contact);
 
+    m_firstShifted = row + 1;
+    m_numberOffset = -1;
     endInsertRows();
+    m_numberOffset = 0;
     notifyNumbers(row + 1);
 }
 
@@ -158,7 +161,10 @@ bool ContactsTableModel::removeContact(int row)
 
     m_contacts.removeAt(row);
 
+    m_firstShifted = row;
+    m_numberOffset = 1;
     endRemoveRows();
+    m_numberOffset = 0;
     notifyNumbers(row);
 
     return true;
